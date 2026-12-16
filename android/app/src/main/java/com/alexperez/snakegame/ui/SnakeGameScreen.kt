@@ -6,9 +6,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,12 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -43,6 +48,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -53,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.alexperez.snakegame.game.Direction
 import com.alexperez.snakegame.game.GameEvent
 import com.alexperez.snakegame.game.GameStatus
+import com.alexperez.snakegame.game.SnakeGameState
 import com.alexperez.snakegame.ui.components.DirectionalPad
 import com.alexperez.snakegame.ui.components.GameBoard
 import com.alexperez.snakegame.ui.components.SnakeIcons
@@ -99,12 +106,20 @@ fun SnakeGameScreen(
         focusRequester.requestFocus()
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(SnakeColors.Background)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        SnakeColors.BackgroundDeep,
+                        SnakeColors.BackgroundMid,
+                        SnakeColors.BackgroundDeep
+                    )
+                )
+            )
             .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { keyEvent ->
@@ -137,99 +152,21 @@ fun SnakeGameScreen(
                     else -> false
                 }
             },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Top bar: Title + quick action buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "SNAKE",
-                    color = SnakeColors.SnakeHead,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 3.sp
-                )
+        // LEFT HUD PANEL: Branding, scores, speed gauge, mode toggles
+        LeftHudPanel(
+            state = state,
+            showDPad = showDPad,
+            onToggleWalls = { viewModel.toggleWrapWalls() },
+            onToggleDPad = { viewModel.toggleDPad() },
+            modifier = Modifier
+                .width(150.dp)
+                .fillMaxHeight()
+        )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { viewModel.togglePause() }) {
-                        Icon(
-                            imageVector = if (state.status == GameStatus.RUNNING) {
-                                SnakeIcons.Pause
-                            } else {
-                                Icons.Rounded.PlayArrow
-                            },
-                            contentDescription = if (state.status == GameStatus.RUNNING) "Pausar" else "Reanudar",
-                            tint = SnakeColors.TextPrimary
-                        )
-                    }
-                    IconButton(onClick = { viewModel.restart(autoStart = false) }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "Reiniciar",
-                            tint = SnakeColors.TextPrimary
-                        )
-                    }
-                }
-            }
-
-            // Scoreboard row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                StatCard(
-                    label = "Puntaje",
-                    value = state.score.toString(),
-                    accentColor = SnakeColors.SnakeHead,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    label = "Récord",
-                    value = state.highScore.toString(),
-                    accentColor = SnakeColors.Gold,
-                    icon = SnakeIcons.Trophy,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    label = "Vel.",
-                    value = "x${state.speedLevel}",
-                    accentColor = SnakeColors.TextPrimary,
-                    icon = SnakeIcons.Speed,
-                    modifier = Modifier.weight(0.85f)
-                )
-            }
-
-            // Mode & control chips
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ModeToggleChip(
-                    label = if (state.wrapWalls) "Bordes: Infinitos" else "Bordes: Sólidos",
-                    icon = if (state.wrapWalls) SnakeIcons.InfiniteWalls else SnakeIcons.SolidWalls,
-                    activeColor = if (state.wrapWalls) SnakeColors.WallWrapBorder else SnakeColors.WallSolidBorder,
-                    onClick = { viewModel.toggleWrapWalls() },
-                    modifier = Modifier.weight(1f)
-                )
-                ModeToggleChip(
-                    label = if (showDPad) "Pad: Visible" else "Pad: Oculto",
-                    icon = SnakeIcons.Gamepad,
-                    activeColor = if (showDPad) SnakeColors.SnakeHead else SnakeColors.TextSecondary,
-                    onClick = { viewModel.toggleDPad() },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // Main game board
+        // CENTER ARENA: Dominant landscape 24x18 game board
         GameBoard(
             state = state,
             onSwipeDirection = { viewModel.onDirectionInput(it) },
@@ -237,47 +174,196 @@ fun SnakeGameScreen(
             onRestart = { viewModel.restart(autoStart = true) },
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)
+                .fillMaxHeight()
         )
 
-        // Optional Directional Pad
-        AnimatedVisibility(visible = showDPad) {
-            DirectionalPad(
-                isRunning = state.status == GameStatus.RUNNING,
-                onDirectionClick = { viewModel.onDirectionInput(it) },
-                onCenterClick = { viewModel.togglePause() },
-                modifier = Modifier.padding(bottom = 4.dp)
+        // RIGHT CONSOLE PANEL: Quick actions + ergonomic right-thumb D-Pad
+        RightControlPanel(
+            isRunning = state.status == GameStatus.RUNNING,
+            showDPad = showDPad,
+            onDirectionClick = { viewModel.onDirectionInput(it) },
+            onTogglePause = { viewModel.togglePause() },
+            onRestart = { viewModel.restart(autoStart = false) },
+            modifier = Modifier.fillMaxHeight()
+        )
+    }
+}
+
+@Composable
+private fun LeftHudPanel(
+    state: SnakeGameState,
+    showDPad: Boolean,
+    onToggleWalls: () -> Unit,
+    onToggleDPad: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Neon arcade title badge
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (state.status == GameStatus.RUNNING) {
+                                SnakeColors.SnakeHead
+                            } else {
+                                SnakeColors.Gold
+                            }
+                        )
+                )
+                Text(
+                    text = "SNAKE",
+                    color = SnakeColors.SnakeHead,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 3.sp
+                )
+            }
+
+            // Score & Record cards
+            HudStatCard(
+                label = "Puntaje",
+                value = state.score.toString(),
+                accentColor = SnakeColors.SnakeHead
+            )
+
+            HudStatCard(
+                label = "Récord",
+                value = state.highScore.toString(),
+                accentColor = SnakeColors.Gold,
+                icon = SnakeIcons.Trophy
+            )
+
+            // Speed progress gauge
+            SpeedCard(
+                speedLevel = state.speedLevel,
+                progress = state.speedProgress
             )
         }
 
-        if (!showDPad) {
-            Text(
-                text = "Desliza en el tablero para mover la serpiente",
-                color = SnakeColors.TextSecondary,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(vertical = 12.dp)
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Compact mode & control toggles
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            CompactToggleChip(
+                label = if (state.wrapWalls) "Infinitos" else "Sólidos",
+                icon = if (state.wrapWalls) SnakeIcons.InfiniteWalls else SnakeIcons.SolidWalls,
+                activeColor = if (state.wrapWalls) SnakeColors.WallWrapBorder else SnakeColors.WallSolidBorder,
+                onClick = onToggleWalls
+            )
+            CompactToggleChip(
+                label = if (showDPad) "Pad: Sí" else "Pad: No",
+                icon = SnakeIcons.Gamepad,
+                activeColor = if (showDPad) SnakeColors.SnakeHead else SnakeColors.TextSecondary,
+                onClick = onToggleDPad
             )
         }
     }
 }
 
 @Composable
-private fun StatCard(
+private fun RightControlPanel(
+    isRunning: Boolean,
+    showDPad: Boolean,
+    onDirectionClick: (Direction) -> Unit,
+    onTogglePause: () -> Unit,
+    onRestart: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceEvenly
+    ) {
+        // Quick action pills (Pause / Restart)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ConsoleActionButton(
+                icon = if (isRunning) SnakeIcons.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = if (isRunning) "Pausar" else "Reanudar",
+                tint = SnakeColors.SnakeHead,
+                onClick = onTogglePause
+            )
+            ConsoleActionButton(
+                icon = Icons.Rounded.Refresh,
+                contentDescription = "Reiniciar",
+                tint = SnakeColors.TextPrimary,
+                onClick = onRestart
+            )
+        }
+
+        AnimatedVisibility(visible = showDPad) {
+            DirectionalPad(
+                isRunning = isRunning,
+                onDirectionClick = onDirectionClick,
+                onCenterClick = onTogglePause,
+                buttonSize = 54.dp
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConsoleActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(SnakeColors.SurfaceElevated, SnakeColors.Surface)
+                )
+            )
+            .border(1.2.dp, SnakeColors.Border, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@Composable
+private fun HudStatCard(
     label: String,
     value: String,
     accentColor: Color,
-    icon: ImageVector? = null,
-    modifier: Modifier = Modifier
+    icon: ImageVector? = null
 ) {
     val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = modifier
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .clip(shape)
-            .background(SnakeColors.Surface)
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(SnakeColors.Surface, SnakeColors.SurfaceElevated.copy(alpha = 0.7f))
+                )
+            )
             .border(1.dp, SnakeColors.Border, shape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
@@ -292,52 +378,124 @@ private fun StatCard(
             Text(
                 text = label.uppercase(),
                 color = SnakeColors.TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
             )
         }
-        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
             color = accentColor,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 19.sp,
+            fontWeight = FontWeight.ExtraBold
         )
     }
 }
 
 @Composable
-private fun ModeToggleChip(
+private fun SpeedCard(
+    speedLevel: Int,
+    progress: Float
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(SnakeColors.Surface)
+            .border(1.dp, SnakeColors.Border, shape)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = SnakeIcons.Speed,
+                    contentDescription = null,
+                    tint = SnakeColors.SnakeHead,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "VEL.",
+                    color = SnakeColors.TextSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+            Text(
+                text = "x$speedLevel",
+                color = SnakeColors.TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        // Visual gradient speed bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(CircleShape)
+                .background(SnakeColors.BackgroundDeep)
+        ) {
+            val fillFraction = (0.12f + progress * 0.88f).coerceIn(0.12f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fillFraction)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                SnakeColors.SnakeBodyStart,
+                                SnakeColors.Gold,
+                                SnakeColors.FoodCore
+                            )
+                        )
+                    )
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactToggleChip(
     label: String,
     icon: ImageVector,
     activeColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(10.dp)
     Row(
-        modifier = modifier
+        modifier = Modifier
+            .fillMaxWidth()
             .clip(shape)
             .background(SnakeColors.Surface)
-            .border(1.dp, activeColor.copy(alpha = 0.5f), shape)
+            .border(1.dp, activeColor.copy(alpha = 0.55f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = activeColor,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(15.dp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = label,
             color = SnakeColors.TextPrimary,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

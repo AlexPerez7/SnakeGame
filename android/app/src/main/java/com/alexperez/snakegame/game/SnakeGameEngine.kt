@@ -3,16 +3,32 @@ package com.alexperez.snakegame.game
 import kotlin.random.Random
 
 /**
- * Pure Kotlin game engine for Snake.
- * Keeps gameplay deterministic and unit-testable outside the Android framework.
+ * Pure Kotlin game engine for Snake supporting landscape rectangular grids
+ * and tracking previous positions for smooth visual interpolation.
  */
 class SnakeGameEngine(
-    private val gridSize: Int = SnakeGameState.DEFAULT_GRID_SIZE,
+    private val gridWidth: Int = SnakeGameState.DEFAULT_GRID_WIDTH,
+    private val gridHeight: Int = SnakeGameState.DEFAULT_GRID_HEIGHT,
     private val initialDelayMs: Long = SnakeGameState.INITIAL_TICK_DELAY_MS,
     private val minDelayMs: Long = SnakeGameState.MIN_TICK_DELAY_MS,
     private val speedStepMs: Long = SnakeGameState.SPEED_STEP_MS,
     private val random: Random = Random.Default
 ) {
+    constructor(
+        gridSize: Int,
+        initialDelayMs: Long = SnakeGameState.INITIAL_TICK_DELAY_MS,
+        minDelayMs: Long = SnakeGameState.MIN_TICK_DELAY_MS,
+        speedStepMs: Long = SnakeGameState.SPEED_STEP_MS,
+        random: Random = Random.Default
+    ) : this(
+        gridWidth = gridSize,
+        gridHeight = gridSize,
+        initialDelayMs = initialDelayMs,
+        minDelayMs = minDelayMs,
+        speedStepMs = speedStepMs,
+        random = random
+    )
+
     private val directionQueue = ArrayDeque<Direction>()
     private var state: SnakeGameState = createInitialState(highScore = 0, wrapWalls = true)
 
@@ -89,14 +105,16 @@ class SnakeGameEngine(
 
         val nextHead = if (state.wrapWalls) {
             GridPoint(
-                x = Math.floorMod(rawNextX, gridSize),
-                y = Math.floorMod(rawNextY, gridSize)
+                x = Math.floorMod(rawNextX, gridWidth),
+                y = Math.floorMod(rawNextY, gridHeight)
             )
         } else {
-            if (rawNextX !in 0 until gridSize || rawNextY !in 0 until gridSize) {
+            if (rawNextX !in 0 until gridWidth || rawNextY !in 0 until gridHeight) {
                 state = state.copy(
+                    previousSnake = state.snake,
                     direction = activeDirection,
-                    status = GameStatus.GAME_OVER
+                    status = GameStatus.GAME_OVER,
+                    lastEatenFood = null
                 )
                 return TickResult(state, GameEvent.GAME_OVER)
             }
@@ -104,12 +122,13 @@ class SnakeGameEngine(
         }
 
         val ateFood = state.food == nextHead
-        // If not eating, the tail vacates its cell on this tick so moving into it is valid.
         val occupiedBody = if (ateFood) state.snake else state.snake.dropLast(1)
         if (nextHead in occupiedBody) {
             state = state.copy(
+                previousSnake = state.snake,
                 direction = activeDirection,
-                status = GameStatus.GAME_OVER
+                status = GameStatus.GAME_OVER,
+                lastEatenFood = null
             )
             return TickResult(state, GameEvent.GAME_OVER)
         }
@@ -122,7 +141,10 @@ class SnakeGameEngine(
         if (!ateFood) {
             state = state.copy(
                 snake = updatedSnake,
-                direction = activeDirection
+                previousSnake = state.snake,
+                direction = activeDirection,
+                lastEatenFood = null,
+                tickCount = state.tickCount + 1L
             )
             return TickResult(state, GameEvent.NONE)
         }
@@ -138,11 +160,14 @@ class SnakeGameEngine(
 
         state = state.copy(
             snake = updatedSnake,
+            previousSnake = state.snake,
             direction = activeDirection,
             food = nextFood,
+            lastEatenFood = nextHead,
             score = newScore,
             highScore = newHighScore,
             tickDelayMs = nextDelay,
+            tickCount = state.tickCount + 1L,
             status = newStatus,
             isNewRecord = state.isNewRecord || beatRecord
         )
@@ -159,21 +184,25 @@ class SnakeGameEngine(
         wrapWalls: Boolean,
         initialStatus: GameStatus = GameStatus.READY
     ): SnakeGameState {
-        val centerY = gridSize / 2
-        val headX = (gridSize / 2).coerceAtLeast(2)
+        val centerY = gridHeight / 2
+        val headX = (gridWidth / 2).coerceAtLeast(2)
         val initialSnake = listOf(
             GridPoint(headX, centerY),
             GridPoint(headX - 1, centerY),
             GridPoint(headX - 2, centerY)
         )
         return SnakeGameState(
-            gridSize = gridSize,
+            gridWidth = gridWidth,
+            gridHeight = gridHeight,
             snake = initialSnake,
+            previousSnake = initialSnake,
             direction = Direction.RIGHT,
             food = spawnFood(initialSnake),
+            lastEatenFood = null,
             score = 0,
             highScore = highScore,
             tickDelayMs = initialDelayMs,
+            tickCount = 0L,
             status = initialStatus,
             wrapWalls = wrapWalls,
             isNewRecord = false
@@ -182,12 +211,12 @@ class SnakeGameEngine(
 
     private fun spawnFood(occupied: List<GridPoint>): GridPoint? {
         val occupiedSet = occupied.toHashSet()
-        val totalCells = gridSize * gridSize
+        val totalCells = gridWidth * gridHeight
         if (occupiedSet.size >= totalCells) return null
 
         val freeCells = ArrayList<GridPoint>(totalCells - occupiedSet.size)
-        for (y in 0 until gridSize) {
-            for (x in 0 until gridSize) {
+        for (y in 0 until gridHeight) {
+            for (x in 0 until gridWidth) {
                 val point = GridPoint(x, y)
                 if (point !in occupiedSet) {
                     freeCells.add(point)

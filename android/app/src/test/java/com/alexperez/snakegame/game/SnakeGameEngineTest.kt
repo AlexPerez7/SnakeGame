@@ -11,12 +11,15 @@ import kotlin.random.Random
 class SnakeGameEngineTest {
 
     @Test
-    fun initialStatePlacesSnakeAndValidFood() {
-        val engine = SnakeGameEngine(gridSize = 10, random = Random(42))
+    fun initialStatePlacesSnakeAndValidFoodInLandscapeGrid() {
+        val engine = SnakeGameEngine(random = Random(42))
         val state = engine.currentState
 
+        assertEquals(SnakeGameState.DEFAULT_GRID_WIDTH, state.gridWidth)
+        assertEquals(SnakeGameState.DEFAULT_GRID_HEIGHT, state.gridHeight)
         assertEquals(GameStatus.READY, state.status)
         assertEquals(3, state.snake.size)
+        assertEquals(state.snake, state.previousSnake)
         assertEquals(Direction.RIGHT, state.direction)
         assertEquals(0, state.score)
         assertNotNull(state.food)
@@ -28,7 +31,6 @@ class SnakeGameEngineTest {
         val engine = SnakeGameEngine(gridSize = 10, random = Random(1))
         val initialHead = engine.currentState.snake.first()
 
-        // Pressing opposite direction (LEFT while facing RIGHT) starts game but keeps moving RIGHT.
         engine.enqueueDirection(Direction.LEFT)
         assertEquals(GameStatus.RUNNING, engine.currentState.status)
 
@@ -43,7 +45,6 @@ class SnakeGameEngineTest {
         engine.start()
         val startHead = engine.currentState.snake.first()
 
-        // Queue UP then LEFT within a single tick window.
         engine.enqueueDirection(Direction.UP)
         engine.enqueueDirection(Direction.LEFT)
 
@@ -57,12 +58,13 @@ class SnakeGameEngineTest {
     }
 
     @Test
-    fun wrapWallsWrapsAcrossAllEdges() {
-        val engine = SnakeGameEngine(gridSize = 6, random = Random(1))
+    fun wrapWallsWrapsAcrossRectangularHorizontalEdges() {
+        val engine = SnakeGameEngine(gridWidth = 8, gridHeight = 5, random = Random(1))
         engine.setStateForTesting(
             SnakeGameState(
-                gridSize = 6,
-                snake = listOf(GridPoint(5, 2), GridPoint(4, 2), GridPoint(3, 2)),
+                gridWidth = 8,
+                gridHeight = 5,
+                snake = listOf(GridPoint(7, 2), GridPoint(6, 2), GridPoint(5, 2)),
                 direction = Direction.RIGHT,
                 food = GridPoint(0, 0),
                 status = GameStatus.RUNNING,
@@ -73,15 +75,17 @@ class SnakeGameEngineTest {
         val wrappedRight = engine.tick()
         assertEquals(GameStatus.RUNNING, wrappedRight.state.status)
         assertEquals(GridPoint(0, 2), wrappedRight.state.snake.first())
+        assertEquals(GridPoint(7, 2), wrappedRight.state.previousSnake.first())
     }
 
     @Test
     fun solidWallsCauseGameOverWhenHittingBorder() {
-        val engine = SnakeGameEngine(gridSize = 6, random = Random(1))
+        val engine = SnakeGameEngine(gridWidth = 8, gridHeight = 5, random = Random(1))
         engine.setStateForTesting(
             SnakeGameState(
-                gridSize = 6,
-                snake = listOf(GridPoint(5, 2), GridPoint(4, 2), GridPoint(3, 2)),
+                gridWidth = 8,
+                gridHeight = 5,
+                snake = listOf(GridPoint(7, 2), GridPoint(6, 2), GridPoint(5, 2)),
                 direction = Direction.RIGHT,
                 food = GridPoint(0, 0),
                 status = GameStatus.RUNNING,
@@ -95,23 +99,24 @@ class SnakeGameEngineTest {
     }
 
     @Test
-    fun eatingFoodGrowsSnakeUpdatesHighScoreAndAccelerates() {
+    fun eatingFoodGrowsSnakeRecordsLastEatenFoodAndAccelerates() {
         val engine = SnakeGameEngine(
             gridSize = 10,
-            initialDelayMs = 160L,
+            initialDelayMs = 155L,
             minDelayMs = 65L,
             speedStepMs = 5L,
             random = Random(1)
         )
         engine.setStateForTesting(
             SnakeGameState(
-                gridSize = 10,
+                gridWidth = 10,
+                gridHeight = 10,
                 snake = listOf(GridPoint(3, 3), GridPoint(2, 3), GridPoint(1, 3)),
                 direction = Direction.RIGHT,
                 food = GridPoint(4, 3),
                 score = 0,
                 highScore = 0,
-                tickDelayMs = 160L,
+                tickDelayMs = 155L,
                 status = GameStatus.RUNNING,
                 wrapWalls = true
             )
@@ -120,10 +125,11 @@ class SnakeGameEngineTest {
         val result = engine.tick()
         assertEquals(GameEvent.ATE_FOOD, result.event)
         assertEquals(4, result.state.snake.size)
+        assertEquals(GridPoint(4, 3), result.state.lastEatenFood)
         assertEquals(1, result.state.score)
         assertEquals(1, result.state.highScore)
         assertTrue(result.state.isNewRecord)
-        assertEquals(155L, result.state.tickDelayMs)
+        assertEquals(150L, result.state.tickDelayMs)
         assertNotNull(result.state.food)
         assertFalse(result.state.food!! in result.state.snake)
     }
@@ -133,7 +139,8 @@ class SnakeGameEngineTest {
         val engine = SnakeGameEngine(gridSize = 8, random = Random(1))
         engine.setStateForTesting(
             SnakeGameState(
-                gridSize = 8,
+                gridWidth = 8,
+                gridHeight = 8,
                 snake = listOf(
                     GridPoint(3, 3),
                     GridPoint(4, 3),
@@ -158,7 +165,8 @@ class SnakeGameEngineTest {
         val engine = SnakeGameEngine(gridSize = 6, random = Random(1))
         engine.setStateForTesting(
             SnakeGameState(
-                gridSize = 6,
+                gridWidth = 6,
+                gridHeight = 6,
                 snake = listOf(
                     GridPoint(2, 2),
                     GridPoint(3, 2),
@@ -182,7 +190,8 @@ class SnakeGameEngineTest {
         val engine = SnakeGameEngine(gridSize = 2, random = Random(1))
         engine.setStateForTesting(
             SnakeGameState(
-                gridSize = 2,
+                gridWidth = 2,
+                gridHeight = 2,
                 snake = listOf(
                     GridPoint(0, 0),
                     GridPoint(0, 1),

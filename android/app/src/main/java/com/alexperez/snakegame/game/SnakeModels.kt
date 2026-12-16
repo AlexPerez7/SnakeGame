@@ -34,13 +34,17 @@ enum class GameEvent {
 }
 
 data class SnakeGameState(
-    val gridSize: Int = DEFAULT_GRID_SIZE,
+    val gridWidth: Int = DEFAULT_GRID_WIDTH,
+    val gridHeight: Int = DEFAULT_GRID_HEIGHT,
     val snake: List<GridPoint> = emptyList(),
+    val previousSnake: List<GridPoint> = emptyList(),
     val direction: Direction = Direction.RIGHT,
     val food: GridPoint? = null,
+    val lastEatenFood: GridPoint? = null,
     val score: Int = 0,
     val highScore: Int = 0,
     val tickDelayMs: Long = INITIAL_TICK_DELAY_MS,
+    val tickCount: Long = 0L,
     val status: GameStatus = GameStatus.READY,
     val wrapWalls: Boolean = true,
     val isNewRecord: Boolean = false
@@ -48,9 +52,16 @@ data class SnakeGameState(
     val speedLevel: Int
         get() = (((INITIAL_TICK_DELAY_MS - tickDelayMs) / SPEED_STEP_MS).toInt() + 1).coerceAtLeast(1)
 
+    val speedProgress: Float
+        get() {
+            val range = (INITIAL_TICK_DELAY_MS - MIN_TICK_DELAY_MS).coerceAtLeast(1L)
+            return ((INITIAL_TICK_DELAY_MS - tickDelayMs).toFloat() / range.toFloat()).coerceIn(0f, 1f)
+        }
+
     companion object {
-        const val DEFAULT_GRID_SIZE = 20
-        const val INITIAL_TICK_DELAY_MS = 160L
+        const val DEFAULT_GRID_WIDTH = 24
+        const val DEFAULT_GRID_HEIGHT = 18
+        const val INITIAL_TICK_DELAY_MS = 155L
         const val MIN_TICK_DELAY_MS = 65L
         const val SPEED_STEP_MS = 5L
     }
