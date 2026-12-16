@@ -18,14 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.BorderOuter
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Gamepad
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -61,6 +55,7 @@ import com.alexperez.snakegame.game.GameEvent
 import com.alexperez.snakegame.game.GameStatus
 import com.alexperez.snakegame.ui.components.DirectionalPad
 import com.alexperez.snakegame.ui.components.GameBoard
+import com.alexperez.snakegame.ui.components.SnakeIcons
 import com.alexperez.snakegame.ui.theme.SnakeColors
 import com.alexperez.snakegame.viewmodel.SnakeViewModel
 
@@ -167,7 +162,7 @@ fun SnakeGameScreen(
                     IconButton(onClick = { viewModel.togglePause() }) {
                         Icon(
                             imageVector = if (state.status == GameStatus.RUNNING) {
-                                Icons.Rounded.Pause
+                                SnakeIcons.Pause
                             } else {
                                 Icons.Rounded.PlayArrow
                             },
@@ -200,14 +195,14 @@ fun SnakeGameScreen(
                     label = "Récord",
                     value = state.highScore.toString(),
                     accentColor = SnakeColors.Gold,
-                    icon = Icons.Rounded.EmojiEvents,
+                    icon = SnakeIcons.Trophy,
                     modifier = Modifier.weight(1f)
                 )
                 StatCard(
                     label = "Vel.",
                     value = "x${state.speedLevel}",
                     accentColor = SnakeColors.TextPrimary,
-                    icon = Icons.Rounded.Speed,
+                    icon = SnakeIcons.Speed,
                     modifier = Modifier.weight(0.85f)
                 )
             }
@@ -219,14 +214,14 @@ fun SnakeGameScreen(
             ) {
                 ModeToggleChip(
                     label = if (state.wrapWalls) "Bordes: Infinitos" else "Bordes: Sólidos",
-                    icon = if (state.wrapWalls) Icons.Rounded.AllInclusive else Icons.Rounded.BorderOuter,
+                    icon = if (state.wrapWalls) SnakeIcons.InfiniteWalls else SnakeIcons.SolidWalls,
                     activeColor = if (state.wrapWalls) SnakeColors.WallWrapBorder else SnakeColors.WallSolidBorder,
                     onClick = { viewModel.toggleWrapWalls() },
                     modifier = Modifier.weight(1f)
                 )
                 ModeToggleChip(
                     label = if (showDPad) "Pad: Visible" else "Pad: Oculto",
-                    icon = Icons.Rounded.Gamepad,
+                    icon = SnakeIcons.Gamepad,
                     activeColor = if (showDPad) SnakeColors.SnakeHead else SnakeColors.TextSecondary,
                     onClick = { viewModel.toggleDPad() },
                     modifier = Modifier.weight(1f)

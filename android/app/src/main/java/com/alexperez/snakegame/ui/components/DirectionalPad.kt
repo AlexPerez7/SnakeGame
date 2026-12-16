@@ -15,7 +15,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -83,7 +82,7 @@ fun DirectionalPad(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        imageVector = if (isRunning) SnakeIcons.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (isRunning) "Pausar" else "Reanudar",
                         tint = SnakeColors.SnakeHead,
                         modifier = Modifier.size(28.dp)
