@@ -26,8 +26,8 @@ Captura de pantalla:
 Aplicación nativa en **Kotlin** y **Jetpack Compose (Material 3)** ubicada en la carpeta [`android/`](android/).
 
 ### Características
-- **Vista horizontal inmersiva** (`sensorLandscape`) diseñada tipo consola portátil: HUD izquierdo, arena panorámica `24×18` al centro y controles táctiles a la derecha.
-- **Gráficos fluidos a 60 FPS:** interpolación suave del movimiento, tablero ajedrezado con iluminación ambiental, serpiente orgánica 3D con sombreado, ojos que miran hacia la manzana, lengua animada, manzana luminosa y explosión de partículas al comer.
+- **Vista horizontal inmersiva** (`sensorLandscape`) diseñada tipo consola portátil retro: HUD pixelado izquierdo, arena panorámica `24×18` al centro y cruceta táctil a la derecha.
+- **Gráficos Pixel Art 16-bit:** sprites `8×8` diseñados a mano (cabeza con lengua bífida animada y ojos expresivos, cuerpo escamado con giros exactos, cola afilada y manzana sombreada con brillo), movimiento suave alineado a micro-píxeles, césped pixelado con detalles y partículas cuadradas al comer.
 - Controles táctiles por gestos (**swipe**) + **pad direccional** ergonómico opcional (también soporta teclado físico/emulador: flechas, `WASD`, `Espacio` para pausar y `R` para reiniciar).
 - Buffer de entrada para giros rápidos consecutivos y protección contra reversa accidental.
 - Puntaje en vivo, barra de velocidad progresiva y **récord persistente** guardado en el dispositivo.

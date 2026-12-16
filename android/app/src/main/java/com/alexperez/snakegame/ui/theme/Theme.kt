@@ -5,49 +5,69 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+/**
+ * 16-bit retro handheld pixel-art color palette (inspired by dark arcade & GBA/SNES sprites).
+ */
 object SnakeColors {
-    val BackgroundDeep = Color(0xFF060A12)
-    val BackgroundMid = Color(0xFF0C1422)
-    val Surface = Color(0xFF111A2B)
-    val SurfaceElevated = Color(0xFF19253B)
-    val BoardTileDark = Color(0xFF0E1726)
-    val BoardTileLight = Color(0xFF131F33)
-    val Border = Color(0xFF26354D)
-    val SnakeHeadLight = Color(0xFF86EFAC)
-    val SnakeHead = Color(0xFF4ADE80)
-    val SnakeBodyStart = Color(0xFF22C55E)
-    val SnakeBodyMid = Color(0xFF10B981)
-    val SnakeBodyEnd = Color(0xFF0F766E)
-    val SnakeSpineHighlight = Color(0x66BBF7D0)
-    val SnakeShadow = Color(0x66020617)
-    val SnakeEyeSclera = Color(0xFFF8FAFC)
-    val SnakeEyePupil = Color(0xFF070B12)
-    val SnakeTongue = Color(0xFFFB7185)
-    val FoodCore = Color(0xFFFF4D6D)
-    val FoodDeep = Color(0xFFBE123C)
-    val FoodHighlight = Color(0xFFFFD6E0)
-    val FoodStem = Color(0xFFA16207)
-    val FoodLeaf = Color(0xFF4ADE80)
+    // Console shell & UI chrome
+    val ConsoleBg = Color(0xFF0B0F17)
+    val ConsolePanel = Color(0xFF141C2B)
+    val ConsolePanelLight = Color(0xFF1E293D)
+    val PixelBorderDark = Color(0xFF06090F)
+    val PixelBorderMid = Color(0xFF2B3B54)
+    val PixelBorderHighlight = Color(0xFF475E82)
+
+    // Arena tiles (dark emerald-slate pixel grass)
+    val TileDark = Color(0xFF0E1B1E)
+    val TileLight = Color(0xFF122326)
+    val TileDetailDark = Color(0xFF0A1417)
+    val TileDetailLight = Color(0xFF183034)
+    val PixelShadow = Color(0x8004090B)
+
+    // 16-bit Snake sprite palette
+    val SnakeOutline = Color(0xFF052E16)
+    val SnakeDark = Color(0xFF15803D)
+    val SnakeMid = Color(0xFF22C55E)
+    val SnakeLight = Color(0xFF4ADE80)
+    val SnakeHighlight = Color(0xFFBBF7D0)
+    val SnakeBelly = Color(0xFF0F766E)
+    val SnakeEyeWhite = Color(0xFFF8FAFC)
+    val SnakeEyePupil = Color(0xFF090D16)
+    val SnakeTongue = Color(0xFFFF4D6D)
+
+    // 16-bit Apple sprite palette
+    val AppleOutline = Color(0xFF4C0519)
+    val AppleDark = Color(0xFFBE123C)
+    val AppleMid = Color(0xFFF43F5E)
+    val AppleLight = Color(0xFFFB7185)
+    val AppleGlint = Color(0xFFFFF1F2)
+    val AppleStem = Color(0xFFB45309)
+    val AppleLeaf = Color(0xFF4ADE80)
+    val AppleLeafDark = Color(0xFF15803D)
+
+    // Accents & walls
     val Gold = Color(0xFFFACC15)
-    val GoldGlow = Color(0x4DFACC15)
-    val TextPrimary = Color(0xFFF8FAFC)
+    val GoldDark = Color(0xFFCA8A04)
+    val PortalCyan = Color(0xFF2DD4BF)
+    val BrickRed = Color(0xFFE11D48)
+    val BrickDark = Color(0xFF881337)
+    val BrickHighlight = Color(0xFFFB7185)
+    val TextPrimary = Color(0xFFF1F5F9)
     val TextSecondary = Color(0xFF94A3B8)
-    val WallSolidBorder = Color(0xFFF43F5E)
-    val WallWrapBorder = Color(0xFF34D399)
 }
 
 private val DarkColorScheme = darkColorScheme(
-    primary = SnakeColors.SnakeBodyStart,
-    onPrimary = SnakeColors.BackgroundDeep,
+    primary = SnakeColors.SnakeMid,
+    onPrimary = SnakeColors.ConsoleBg,
     secondary = SnakeColors.Gold,
-    onSecondary = SnakeColors.BackgroundDeep,
-    background = SnakeColors.BackgroundDeep,
+    onSecondary = SnakeColors.ConsoleBg,
+    background = SnakeColors.ConsoleBg,
     onBackground = SnakeColors.TextPrimary,
-    surface = SnakeColors.Surface,
+    surface = SnakeColors.ConsolePanel,
     onSurface = SnakeColors.TextPrimary,
-    surfaceVariant = SnakeColors.SurfaceElevated,
+    surfaceVariant = SnakeColors.ConsolePanelLight,
     onSurfaceVariant = SnakeColors.TextSecondary,
-    error = SnakeColors.FoodCore,
+    error = SnakeColors.AppleMid,
     onError = SnakeColors.TextPrimary
 )
 

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -26,8 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -39,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import com.alexperez.snakegame.game.Direction
 import com.alexperez.snakegame.ui.theme.SnakeColors
 
+/**
+ * Chunky retro handheld cross D-Pad styled with crisp pixel borders and tactile press feedback.
+ */
 @Composable
 fun DirectionalPad(
     isRunning: Boolean,
@@ -48,29 +47,21 @@ fun DirectionalPad(
     buttonSize: Dp = 54.dp
 ) {
     val haptic = LocalHapticFeedback.current
-    val spacing = 6.dp
+    val spacing = 4.dp
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier = modifier
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            SnakeColors.SurfaceElevated.copy(alpha = 0.7f),
-                            SnakeColors.Surface.copy(alpha = 0.9f)
-                        )
-                    )
-                )
-                .border(1.5.dp, SnakeColors.Border, CircleShape)
-                .padding(10.dp),
+                .background(SnakeColors.PixelBorderDark)
+                .border(2.dp, SnakeColors.PixelBorderMid)
+                .padding(8.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(spacing)
             ) {
-                DPadButton(
+                RetroDPadKey(
                     icon = Icons.Rounded.KeyboardArrowUp,
                     contentDescription = "Arriba",
                     buttonSize = buttonSize,
@@ -84,7 +75,7 @@ fun DirectionalPad(
                     horizontalArrangement = Arrangement.spacedBy(spacing),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    DPadButton(
+                    RetroDPadKey(
                         icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                         contentDescription = "Izquierda",
                         buttonSize = buttonSize,
@@ -99,25 +90,16 @@ fun DirectionalPad(
 
                     Box(
                         modifier = Modifier
-                            .size(buttonSize * 0.88f)
+                            .size(buttonSize)
                             .graphicsLayer {
-                                val scale = if (centerPressed) 0.90f else 1f
+                                val scale = if (centerPressed) 0.92f else 1f
                                 scaleX = scale
                                 scaleY = scale
                             }
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        SnakeColors.SurfaceElevated,
-                                        SnakeColors.BackgroundMid
-                                    )
-                                )
-                            )
+                            .background(SnakeColors.ConsolePanel)
                             .border(
-                                width = 1.5.dp,
-                                color = SnakeColors.SnakeHead.copy(alpha = if (centerPressed) 0.9f else 0.45f),
-                                shape = CircleShape
+                                width = 2.dp,
+                                color = if (centerPressed) SnakeColors.SnakeHighlight else SnakeColors.SnakeDark
                             )
                             .clickable(
                                 interactionSource = centerInteraction,
@@ -131,12 +113,12 @@ fun DirectionalPad(
                         Icon(
                             imageVector = if (isRunning) SnakeIcons.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (isRunning) "Pausar" else "Reanudar",
-                            tint = SnakeColors.SnakeHead,
+                            tint = SnakeColors.SnakeLight,
                             modifier = Modifier.size(24.dp)
                         )
                     }
 
-                    DPadButton(
+                    RetroDPadKey(
                         icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = "Derecha",
                         buttonSize = buttonSize,
@@ -147,7 +129,7 @@ fun DirectionalPad(
                     )
                 }
 
-                DPadButton(
+                RetroDPadKey(
                     icon = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = "Abajo",
                     buttonSize = buttonSize,
@@ -162,13 +144,12 @@ fun DirectionalPad(
 }
 
 @Composable
-private fun DPadButton(
+private fun RetroDPadKey(
     icon: ImageVector,
     contentDescription: String,
     buttonSize: Dp,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(14.dp)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -176,30 +157,12 @@ private fun DPadButton(
         modifier = Modifier
             .size(buttonSize)
             .graphicsLayer {
-                val scale = if (isPressed) 0.91f else 1f
-                scaleX = scale
-                scaleY = scale
+                translationY = if (isPressed) 2f else 0f
             }
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = if (isPressed) {
-                        listOf(
-                            SnakeColors.SnakeBodyStart.copy(alpha = 0.35f),
-                            SnakeColors.Surface
-                        )
-                    } else {
-                        listOf(
-                            SnakeColors.SurfaceElevated,
-                            SnakeColors.Surface
-                        )
-                    }
-                )
-            )
+            .background(if (isPressed) SnakeColors.SnakeDark else SnakeColors.ConsolePanelLight)
             .border(
-                width = 1.5.dp,
-                color = if (isPressed) SnakeColors.SnakeHead else SnakeColors.Border,
-                shape = shape
+                width = 2.dp,
+                color = if (isPressed) SnakeColors.SnakeHighlight else SnakeColors.PixelBorderHighlight
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -211,7 +174,7 @@ private fun DPadButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (isPressed) SnakeColors.SnakeHeadLight else SnakeColors.TextPrimary,
+            tint = if (isPressed) SnakeColors.SnakeHighlight else SnakeColors.TextPrimary,
             modifier = Modifier.size(30.dp)
         )
     }
