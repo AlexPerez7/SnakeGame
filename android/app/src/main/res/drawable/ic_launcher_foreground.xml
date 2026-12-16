@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Snake body path -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M28,68 C28,64 31,61 35,61 L55,61 L55,47 L35,47 C31,47 28,44 28,40 C28,36 31,33 35,33 L62,33 C66,33 69,36 69,40 L69,68 C69,72 66,75 62,75 L35,75 C31,75 28,72 28,68 Z" />
+    <!-- Snake head -->
+    <path
+        android:fillColor="#4ADE80"
+        android:pathData="M56,31 L72,31 C76,31 79,34 79,38 L79,42 C79,46 76,49 72,49 L56,49 Z" />
+    <!-- Snake eyes -->
+    <path
+        android:fillColor="#0D1117"
+        android:pathData="M71,36 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path
+        android:fillColor="#0D1117"
+        android:pathData="M71,44 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <!-- Apple -->
+    <path
+        android:fillColor="#F43F5E"
+        android:pathData="M40,68 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+</vector>
