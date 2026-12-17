@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
@@ -443,120 +444,165 @@ private fun DrawScope.drawPixelSnake(
         head.y * cell
     }
 
-    // 1. Draw body segments (index 1 .. count - 2)
-    for (i in 1 until count - 1) {
-        val curr = snake[i]
-        val towardHead = directionBetween(curr, snake[i - 1], state.gridWidth, state.gridHeight)
-        val towardTail = directionBetween(curr, snake[i + 1], state.gridWidth, state.gridHeight)
-
-        val ox = curr.x * cell
-        val oy = curr.y * cell
-        drawBodyTile(
-            towardHead = towardHead,
-            towardTail = towardTail,
-            originX = ox,
-            originY = oy,
-            cell = cell,
-            altScale = i % 2 == 1,
-            shadowShiftX = shadowShiftX,
-            shadowShiftY = shadowShiftY
-        )
+    val tail = snake.last()
+    val prevTail = if (!grewThisTick) state.previousSnake.lastOrNull() ?: tail else tail
+    val tailMovedAdjacent = count > 1 && !grewThisTick &&
+        abs(tail.x - prevTail.x) + abs(tail.y - prevTail.y) == 1
+    val tailMoveDir = if (tailMovedAdjacent) {
+        directionBetween(prevTail, tail, state.gridWidth, state.gridHeight)
+    } else if (count > 1) {
+        directionBetween(tail, snake[count - 2], state.gridWidth, state.gridHeight)
+    } else {
+        state.direction
     }
-
-    // 2. Draw neck filler behind moving head so there is zero gap during micro-pixel glide
-    if (count > 1 && headMovedAdjacent && microStep > 0f && microStep < 1f) {
-        val neckRot = if (state.direction == Direction.LEFT || state.direction == Direction.RIGHT) 0 else 1
-        drawSprite(
-            sprite = PixelSprites.BODY_HORIZONTAL,
-            originX = prevHead.x * cell + shadowShiftX,
-            originY = prevHead.y * cell + shadowShiftY,
-            cellSize = cell,
-            rotationQuarterTurns = neckRot,
-            shadowOnly = true
-        )
-        drawSprite(
-            sprite = PixelSprites.BODY_HORIZONTAL,
-            originX = prevHead.x * cell,
-            originY = prevHead.y * cell,
-            cellSize = cell,
-            rotationQuarterTurns = neckRot
-        )
+    val tailToAheadDir = if (count > 1) {
+        directionBetween(tail, snake[count - 2], state.gridWidth, state.gridHeight)
+    } else {
+        state.direction
     }
-
-    // 3. Draw tapered pixel tail (receding smoothly in micro-pixels when not growing)
-    if (count > 1) {
-        val tail = snake.last()
-        val prevTail = if (!grewThisTick) state.previousSnake.lastOrNull() ?: tail else tail
-        val tailMovedAdjacent = !grewThisTick && abs(tail.x - prevTail.x) + abs(tail.y - prevTail.y) == 1
-
-        val tailOriginX = if (tailMovedAdjacent) {
-            (prevTail.x + (tail.x - prevTail.x) * microStep) * cell
-        } else {
-            tail.x * cell
-        }
-        val tailOriginY = if (tailMovedAdjacent) {
-            (prevTail.y + (tail.y - prevTail.y) * microStep) * cell
-        } else {
-            tail.y * cell
-        }
-
-        val dirToBody = if (tailMovedAdjacent) {
-            directionBetween(prevTail, tail, state.gridWidth, state.gridHeight)
-        } else {
-            directionBetween(tail, snake[count - 2], state.gridWidth, state.gridHeight)
-        }
-        val tailRot = PixelSprites.rotationForDirection(dirToBody)
-
-        drawSprite(
-            sprite = PixelSprites.TAIL_POINTING_LEFT,
-            originX = tailOriginX + shadowShiftX,
-            originY = tailOriginY + shadowShiftY,
-            cellSize = cell,
-            rotationQuarterTurns = tailRot,
-            shadowOnly = true
-        )
-        drawSprite(
-            sprite = PixelSprites.TAIL_POINTING_LEFT,
-            originX = tailOriginX,
-            originY = tailOriginY,
-            cellSize = cell,
-            rotationQuarterTurns = tailRot
-        )
+    val tailOriginX = if (tailMovedAdjacent) {
+        (prevTail.x + (tail.x - prevTail.x) * microStep) * cell
+    } else {
+        tail.x * cell
     }
+    val tailOriginY = if (tailMovedAdjacent) {
+        (prevTail.y + (tail.y - prevTail.y) * microStep) * cell
+    } else {
+        tail.y * cell
+    }
+    val tailRot = PixelSprites.rotationForDirection(tailMoveDir)
+    val tailIsCornerTransition = tailMovedAdjacent && tailMoveDir != tailToAheadDir
 
-    // 4. Draw pixel forked tongue in discrete retro frames
     val isGameOver = state.status == GameStatus.GAME_OVER
-    val foodDist = state.food?.let { abs(it.x - head.x) + abs(it.y - head.y) } ?: 99
-    val tongueCycle = sin(clockSec * 5.0f)
-    if (!isGameOver && (foodDist <= 4 || tongueCycle > 0.6f)) {
-        val tongueFrame = if (sin(clockSec * 14f) > 0f) 3 else 2
-        drawPixelTongue(
-            headOriginX = headOriginX,
-            headOriginY = headOriginY,
-            direction = state.direction,
-            px = px,
-            lengthPx = tongueFrame
-        )
-    }
-
-    // 5. Draw 8x8 pixel-art head + shadow
     val headSprite = if (isGameOver) PixelSprites.HEAD_DEAD else PixelSprites.HEAD_ALIVE
     val headRot = PixelSprites.rotationForDirection(state.direction)
-    drawSprite(
-        sprite = headSprite,
-        originX = headOriginX + shadowShiftX,
-        originY = headOriginY + shadowShiftY,
-        cellSize = cell,
-        rotationQuarterTurns = headRot,
-        shadowOnly = true
-    )
-    drawSprite(
-        sprite = headSprite,
-        originX = headOriginX,
-        originY = headOriginY,
-        cellSize = cell,
-        rotationQuarterTurns = headRot
-    )
+
+    // Helper to render either the shadow pass or the foreground pass in identical order.
+    fun renderSnakePass(shadowOnly: Boolean) {
+        val sx = if (shadowOnly) shadowShiftX else 0f
+        val sy = if (shadowOnly) shadowShiftY else 0f
+
+        // 1. Tail + seamless transition bridge across the cell `tail`
+        if (count > 1) {
+            if (tailMovedAdjacent && microStep < 1f) {
+                if (tailIsCornerTransition) {
+                    // Draw tail retracting into the mouth of the corner tile, then draw the corner on top.
+                    drawSprite(
+                        sprite = PixelSprites.TAIL_POINTING_LEFT,
+                        originX = tailOriginX + sx,
+                        originY = tailOriginY + sy,
+                        cellSize = cell,
+                        rotationQuarterTurns = tailRot,
+                        shadowOnly = shadowOnly
+                    )
+                    drawBodyTile(
+                        towardHead = tailToAheadDir,
+                        towardTail = oppositeOf(tailMoveDir),
+                        originX = tail.x * cell + sx,
+                        originY = tail.y * cell + sy,
+                        cell = cell,
+                        altScale = (count - 1) % 2 == 1,
+                        shadowOnly = shadowOnly
+                    )
+                } else {
+                    // Straight tail: draw the remaining un-vacated portion of cell `tail`,
+                    // seamlessly meeting the advancing tail sprite with zero gap.
+                    val tx = tail.x * cell + sx
+                    val ty = tail.y * cell + sy
+                    val cut = microStep * cell
+                    val clipLeft = if (tailMoveDir == Direction.RIGHT) (tx + cut - 1f).coerceAtLeast(tx) else tx
+                    val clipTop = if (tailMoveDir == Direction.DOWN) (ty + cut - 1f).coerceAtLeast(ty) else ty
+                    val clipRight = if (tailMoveDir == Direction.LEFT) (tx + cell - cut + 1f).coerceAtMost(tx + cell) else tx + cell
+                    val clipBottom = if (tailMoveDir == Direction.UP) (ty + cell - cut + 1f).coerceAtMost(ty + cell) else ty + cell
+
+                    if (clipRight > clipLeft && clipBottom > clipTop) {
+                        clipRect(clipLeft, clipTop, clipRight, clipBottom) {
+                            drawBodyTile(
+                                towardHead = tailToAheadDir,
+                                towardTail = oppositeOf(tailMoveDir),
+                                originX = tx,
+                                originY = ty,
+                                cell = cell,
+                                altScale = (count - 1) % 2 == 1,
+                                shadowOnly = shadowOnly
+                            )
+                        }
+                    }
+                    drawSprite(
+                        sprite = PixelSprites.TAIL_POINTING_LEFT,
+                        originX = tailOriginX + sx,
+                        originY = tailOriginY + sy,
+                        cellSize = cell,
+                        rotationQuarterTurns = tailRot,
+                        shadowOnly = shadowOnly
+                    )
+                }
+            } else {
+                drawSprite(
+                    sprite = PixelSprites.TAIL_POINTING_LEFT,
+                    originX = tailOriginX + sx,
+                    originY = tailOriginY + sy,
+                    cellSize = cell,
+                    rotationQuarterTurns = tailRot,
+                    shadowOnly = shadowOnly
+                )
+            }
+        }
+
+        // 2. Body segments (index 1 .. count - 2), including prevHead (snake[1])
+        for (i in count - 2 downTo 1) {
+            val curr = snake[i]
+            val towardHead = directionBetween(curr, snake[i - 1], state.gridWidth, state.gridHeight)
+            val towardTail = directionBetween(curr, snake[i + 1], state.gridWidth, state.gridHeight)
+
+            drawBodyTile(
+                towardHead = towardHead,
+                towardTail = towardTail,
+                originX = curr.x * cell + sx,
+                originY = curr.y * cell + sy,
+                cell = cell,
+                altScale = i % 2 == 1,
+                shadowOnly = shadowOnly
+            )
+        }
+
+        // 3. Animated forked pixel tongue (foreground pass only)
+        if (!shadowOnly) {
+            val foodDist = state.food?.let { abs(it.x - head.x) + abs(it.y - head.y) } ?: 99
+            val tongueCycle = sin(clockSec * 5.0f)
+            if (!isGameOver && (foodDist <= 4 || tongueCycle > 0.6f)) {
+                val tongueFrame = if (sin(clockSec * 14f) > 0f) 3 else 2
+                drawPixelTongue(
+                    headOriginX = headOriginX,
+                    headOriginY = headOriginY,
+                    direction = state.direction,
+                    px = px,
+                    lengthPx = tongueFrame
+                )
+            }
+        }
+
+        // 4. Sculpted 8x8 pixel-art head
+        drawSprite(
+            sprite = headSprite,
+            originX = headOriginX + sx,
+            originY = headOriginY + sy,
+            cellSize = cell,
+            rotationQuarterTurns = headRot,
+            shadowOnly = shadowOnly
+        )
+    }
+
+    // Pass 1: all shadows underneath; Pass 2: all crisp snake sprites on top.
+    renderSnakePass(shadowOnly = true)
+    renderSnakePass(shadowOnly = false)
+}
+
+private fun oppositeOf(dir: Direction): Direction = when (dir) {
+    Direction.UP -> Direction.DOWN
+    Direction.DOWN -> Direction.UP
+    Direction.LEFT -> Direction.RIGHT
+    Direction.RIGHT -> Direction.LEFT
 }
 
 private fun DrawScope.drawBodyTile(
@@ -566,42 +612,32 @@ private fun DrawScope.drawBodyTile(
     originY: Float,
     cell: Float,
     altScale: Boolean,
-    shadowShiftX: Float,
-    shadowShiftY: Float
+    shadowOnly: Boolean
 ) {
     val sprite: Array<String>
     val rotation: Int
 
     if (towardHead.isOpposite(towardTail)) {
-        // Straight segment
         sprite = if (altScale) PixelSprites.BODY_HORIZONTAL_ALT else PixelSprites.BODY_HORIZONTAL
         rotation = if (towardHead == Direction.LEFT || towardHead == Direction.RIGHT) 0 else 1
     } else {
-        // Corner segment: base sprite connects LEFT + DOWN
         sprite = PixelSprites.CORNER_LEFT_DOWN
         val pair = setOf(towardHead, towardTail)
         rotation = when {
             pair == setOf(Direction.LEFT, Direction.DOWN) -> 0
             pair == setOf(Direction.LEFT, Direction.UP) -> 1
             pair == setOf(Direction.RIGHT, Direction.UP) -> 2
-            else -> 3 // RIGHT + DOWN
+            else -> 3
         }
     }
 
     drawSprite(
         sprite = sprite,
-        originX = originX + shadowShiftX,
-        originY = originY + shadowShiftY,
-        cellSize = cell,
-        rotationQuarterTurns = rotation,
-        shadowOnly = true
-    )
-    drawSprite(
-        sprite = sprite,
         originX = originX,
         originY = originY,
         cellSize = cell,
-        rotationQuarterTurns = rotation
+        rotationQuarterTurns = rotation,
+        shadowOnly = shadowOnly
     )
 }
 

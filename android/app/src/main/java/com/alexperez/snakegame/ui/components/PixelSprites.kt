@@ -8,7 +8,9 @@ import com.alexperez.snakegame.game.Direction
 import com.alexperez.snakegame.ui.theme.SnakeColors
 
 /**
- * Handcrafted 8x8 16-bit pixel-art sprites rendered on a crisp integer-aligned micro-pixel grid.
+ * Handcrafted 8x8 16-bit pixel-art sprites rendered on a crisp micro-pixel grid.
+ * All snake connecting edges share the symmetric profile (O, D, M, L, L, M, D, O)
+ * so straight segments, corners, head, and tail fuse seamlessly in every orientation.
  */
 object PixelSprites {
     const val SPRITE_SIZE = 8
@@ -25,81 +27,80 @@ object PixelSprites {
         "...OOO.."
     )
 
-    // Snake head facing RIGHT (left edge x=0 fuses seamlessly with body)
+    // Snake head facing RIGHT (left edge x=0 is O,D,M,L,L,M,D,O)
     val HEAD_ALIVE = arrayOf(
         "OOOOOO..",
-        "LLHLWPO.",
-        "MMMMLMO.",
-        "MMMMLMMO",
-        "MMMMLMMO",
-        "DDDDMDO.",
-        "DDMDWPO.",
+        "DDDWPO..",
+        "MMMWPMO.",
+        "LLLLHMLO",
+        "LLLLHMLO",
+        "MMMWPMO.",
+        "DDDWPO..",
         "OOOOOO.."
     )
 
     // Snake head facing RIGHT on Game Over (knocked-out red X eyes)
     val HEAD_DEAD = arrayOf(
         "OOOOOO..",
-        "LLHLXTO.",
-        "MMMMLMO.",
-        "MMMMLMMO",
-        "MMMMLMMO",
-        "DDDDMDO.",
-        "DDMDXTO.",
+        "DDDXTO..",
+        "MMMTXMO.",
+        "LLLLHMLO",
+        "LLLLHMLO",
+        "MMMTXMO.",
+        "DDDXTO..",
         "OOOOOO.."
     )
 
-    // Straight horizontal body segment (subtle diagonal scale highlight + belly shade)
+    // Straight horizontal body segment (symmetric cylindrical spine highlight)
     val BODY_HORIZONTAL = arrayOf(
         "OOOOOOOO",
-        "LLHLLLLL",
-        "MMHMMMMM",
-        "MMMLMMMM",
-        "MMMMMLMM",
         "DDDDDDDD",
-        "DDBDDDDD",
+        "MMHMMMMM",
+        "LLLLHLLL",
+        "LLLLHLLL",
+        "MMHMMMMM",
+        "DDDDDDDD",
         "OOOOOOOO"
     )
 
-    // Alternating straight segment for organic scale pattern
+    // Alternating straight segment for subtle scale rhythm
     val BODY_HORIZONTAL_ALT = arrayOf(
         "OOOOOOOO",
-        "LLLLLHLL",
-        "MMMMMHMM",
-        "MMMMMLMM",
-        "MMMLMMMM",
         "DDDDDDDD",
-        "DDDDDBDD",
+        "MMMMMHMM",
+        "LLHLLLLL",
+        "LLHLLLLL",
+        "MMMMMHMM",
+        "DDDDDDDD",
         "OOOOOOOO"
     )
 
-    // Corner connecting LEFT edge (x=0) and DOWN edge (y=7)
+    // Corner connecting LEFT edge (x=0) and DOWN edge (y=7), both edges O,D,M,L,L,M,D,O
     val CORNER_LEFT_DOWN = arrayOf(
         "OOOOOO..",
-        "LLHLLLO.",
-        "MMHMMMMO",
-        "MMMMMMMO",
-        "MMMMMDDO",
-        "DDDDDDDO",
-        "DDBDDDDO",
-        "OLMMMMDO"
+        "DDDDDDO.",
+        "MMMMMMDO",
+        "LLLLLMDO",
+        "LLLLLMDO",
+        "MMMLLMDO",
+        "DDMLLMDO",
+        "ODMLLMDO"
     )
 
-    // Tapered pixel tail pointing LEFT (right edge x=7 fuses with body)
+    // Tapered pixel tail pointing LEFT (right edge x=7 is O,D,M,L,L,M,D,O)
     val TAIL_POINTING_LEFT = arrayOf(
         "....OOOO",
-        "..OOLLLL",
-        ".OOMHMMM",
-        "OOMMMMMM",
-        "OODDDDDD",
-        ".OODDBDD",
+        "..OODDDD",
+        ".OOMMMMM",
+        "OOLLLLLL",
+        "OOLLLLLL",
+        ".OOMMMMM",
         "..OODDDD",
         "....OOOO"
     )
 
     fun colorForPixel(code: Char): Color? = when (code) {
         '.' -> null
-        // Snake palette
         'O' -> SnakeColors.SnakeOutline
         'H' -> SnakeColors.SnakeHighlight
         'L' -> SnakeColors.SnakeLight
@@ -110,10 +111,6 @@ object PixelSprites {
         'P' -> SnakeColors.SnakeEyePupil
         'X' -> SnakeColors.AppleMid
         'T' -> SnakeColors.SnakeEyePupil
-        // Apple palette
-        'R' -> SnakeColors.AppleMid
-        'S' -> SnakeColors.AppleStem
-        'G' -> SnakeColors.AppleLeaf
         else -> null
     }
 
@@ -130,8 +127,7 @@ object PixelSprites {
     }
 
     /**
-     * Draws an 8x8 pixel matrix with rotation (0 = 0°, 1 = 90° CW, 2 = 180°, 3 = 270° CW)
-     * and optional horizontal flip.
+     * Draws an 8x8 pixel matrix with rotation (0 = 0°, 1 = 90° CW, 2 = 180°, 3 = 270° CW).
      */
     fun DrawScope.drawSprite(
         sprite: Array<String>,
@@ -139,12 +135,11 @@ object PixelSprites {
         originY: Float,
         cellSize: Float,
         rotationQuarterTurns: Int = 0,
-        flipX: Boolean = false,
         colorMapper: (Char) -> Color? = ::colorForPixel,
         shadowOnly: Boolean = false
     ) {
         val px = cellSize / SPRITE_SIZE
-        val overlap = 0.5f // Prevents sub-pixel seam lines between adjacent pixel blocks
+        val overlap = 0.75f
         val turns = Math.floorMod(rotationQuarterTurns, 4)
 
         for (sy in 0 until SPRITE_SIZE) {
@@ -157,12 +152,11 @@ object PixelSprites {
                     colorMapper(ch)
                 } ?: continue
 
-                val fx = if (flipX) (SPRITE_SIZE - 1 - sx) else sx
                 val (dx, dy) = when (turns) {
-                    1 -> (SPRITE_SIZE - 1 - sy) to fx
-                    2 -> (SPRITE_SIZE - 1 - fx) to (SPRITE_SIZE - 1 - sy)
-                    3 -> sy to (SPRITE_SIZE - 1 - fx)
-                    else -> fx to sy
+                    1 -> (SPRITE_SIZE - 1 - sy) to sx
+                    2 -> (SPRITE_SIZE - 1 - sx) to (SPRITE_SIZE - 1 - sy)
+                    3 -> sy to (SPRITE_SIZE - 1 - sx)
+                    else -> sx to sy
                 }
 
                 drawRect(
