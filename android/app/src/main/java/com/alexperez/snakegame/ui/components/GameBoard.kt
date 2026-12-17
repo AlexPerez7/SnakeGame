@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -68,6 +69,56 @@ private class PixelParticle(
     var life: Float = 1f
 )
 
+/**
+ * Synchronous frame-clock tracker read directly inside Canvas draw.
+ * Eliminates the 1-frame Compose LaunchedEffect race that caused head jump/flicker on ticks,
+ * and keeps pause/resume transitions completely jump-free.
+ */
+private class BoardAnimClock {
+    var trackedTick: Long = -1L
+    var tickStartNanos: Long = 0L
+    var baseInterp: Float = 1f
+    var lastInterp: Float = 1f
+    var wasPaused: Boolean = false
+    var gameOverFlash: Float = 0f
+    var clockSec: Float = 0f
+    val particles = mutableListOf<PixelParticle>()
+
+    fun syncAndComputeInterp(state: SnakeGameState, frameNanos: Long): Float {
+        if (state.status == GameStatus.PAUSED) {
+            wasPaused = true
+            return lastInterp
+        }
+
+        if (state.status != GameStatus.RUNNING) {
+            wasPaused = false
+            trackedTick = state.tickCount
+            tickStartNanos = frameNanos
+            baseInterp = 1f
+            lastInterp = 1f
+            return 1f
+        }
+
+        if (trackedTick != state.tickCount) {
+            trackedTick = state.tickCount
+            tickStartNanos = frameNanos
+            baseInterp = 0f
+            wasPaused = false
+        } else if (wasPaused) {
+            // Smoothly resume from where pause froze instead of snapping.
+            tickStartNanos = frameNanos
+            baseInterp = lastInterp
+            wasPaused = false
+        }
+
+        val delayNanos = (state.tickDelayMs.coerceAtLeast(1L)) * 1_000_000f
+        val elapsedNanos = (frameNanos - tickStartNanos).coerceAtLeast(0L).toFloat()
+        val interp = (baseInterp + elapsedNanos / delayNanos).coerceIn(0f, 1f)
+        lastInterp = interp
+        return interp
+    }
+}
+
 @Composable
 fun GameBoard(
     state: SnakeGameState,
@@ -77,23 +128,17 @@ fun GameBoard(
     modifier: Modifier = Modifier
 ) {
     val frameAccent = if (state.wrapWalls) SnakeColors.PortalCyan else SnakeColors.BrickRed
+    val animClock = remember { BoardAnimClock() }
 
-    var frameClockSec by remember { mutableFloatStateOf(0f) }
-    var lastTickNanos by remember { mutableLongStateOf(0L) }
-    var tickInterp by remember { mutableFloatStateOf(1f) }
+    // Single Choreographer VSYNC clock — read only inside Canvas draw to avoid recomposition overhead.
+    var frameNanos by remember { mutableLongStateOf(0L) }
     var shakeOffsetX by remember { mutableFloatStateOf(0f) }
-    var gameOverFlash by remember { mutableFloatStateOf(0f) }
-    var lastProcessedTick by remember { mutableLongStateOf(-1L) }
-
-    val particles = remember { mutableListOf<PixelParticle>() }
+    var lastParticleTick by remember { mutableLongStateOf(-1L) }
 
     // Spawn pixel burst crumbs when an apple is eaten.
     LaunchedEffect(state.tickCount, state.lastEatenFood) {
-        if (state.tickCount != lastProcessedTick) {
-            lastProcessedTick = state.tickCount
-            lastTickNanos = System.nanoTime()
-            tickInterp = if (state.status == GameStatus.RUNNING) 0f else 1f
-
+        if (state.tickCount != lastParticleTick) {
+            lastParticleTick = state.tickCount
             state.lastEatenFood?.let { eaten ->
                 val palette = listOf(
                     SnakeColors.AppleMid,
@@ -104,7 +149,7 @@ fun GameBoard(
                 repeat(16) { idx ->
                     val angle = (idx * (2.0 * PI / 16.0)) + Random.nextDouble(-0.22, 0.22)
                     val speed = Random.nextFloat() * 3.4f + 1.6f
-                    particles.add(
+                    animClock.particles.add(
                         PixelParticle(
                             x = eaten.x + 0.5f,
                             y = eaten.y + 0.5f,
@@ -122,7 +167,7 @@ fun GameBoard(
     // Crisp retro screen shake on collision.
     LaunchedEffect(state.status) {
         if (state.status == GameStatus.GAME_OVER) {
-            gameOverFlash = 0.5f
+            animClock.gameOverFlash = 0.5f
             val shakeFrames = listOf(10f, -10f, 6f, -6f, 3f, -3f, 0f)
             for (offset in shakeFrames) {
                 shakeOffsetX = offset
@@ -130,31 +175,25 @@ fun GameBoard(
             }
         } else {
             shakeOffsetX = 0f
-            gameOverFlash = 0f
+            animClock.gameOverFlash = 0f
         }
     }
 
-    // 60fps loop driving micro-pixel-snapped motion, retro sprite bobbing, and pixel particles.
-    LaunchedEffect(state.status, state.tickDelayMs) {
-        var prevFrameNanos = withFrameNanos { it }
+    // Permanent VSYNC frame loop (never restarts on speed changes or food eats).
+    LaunchedEffect(Unit) {
+        var prevNanos = withFrameNanos { it }
+        frameNanos = prevNanos
         while (true) {
             val now = withFrameNanos { it }
-            val dt = ((now - prevFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-            prevFrameNanos = now
-            frameClockSec += dt
+            val dt = ((now - prevNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            prevNanos = now
+            animClock.clockSec += dt
 
-            tickInterp = if (state.status == GameStatus.RUNNING && lastTickNanos > 0L) {
-                val elapsedMs = (now - lastTickNanos) / 1_000_000f
-                (elapsedMs / state.tickDelayMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
-            } else {
-                1f
+            if (animClock.gameOverFlash > 0f) {
+                animClock.gameOverFlash = (animClock.gameOverFlash - dt * 1.5f).coerceAtLeast(0f)
             }
 
-            if (gameOverFlash > 0f) {
-                gameOverFlash = (gameOverFlash - dt * 1.5f).coerceAtLeast(0f)
-            }
-
-            val iter = particles.iterator()
+            val iter = animClock.particles.iterator()
             while (iter.hasNext()) {
                 val p = iter.next()
                 p.x += p.vx * dt
@@ -164,6 +203,8 @@ fun GameBoard(
                 p.life -= dt * 2.2f
                 if (p.life <= 0f) iter.remove()
             }
+
+            frameNanos = now
         }
     }
 
@@ -224,7 +265,19 @@ fun GameBoard(
                     )
                 }
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+            ) {
+                val nowNanos = frameNanos
+                val interp = if (nowNanos > 0L) {
+                    animClock.syncAndComputeInterp(state, nowNanos)
+                } else {
+                    1f
+                }
+                val clockSec = animClock.clockSec
+
                 val cell = minOf(
                     size.width / state.gridWidth,
                     size.height / state.gridHeight
@@ -235,26 +288,26 @@ fun GameBoard(
                 drawPixelArenaFloor(state.gridWidth, state.gridHeight, cell, px)
 
                 // 2. Border visual cues (animated cyan portal pixels vs solid pixel bricks)
-                drawPixelBorderOverlay(state.wrapWalls, cell, px, frameClockSec)
+                drawPixelBorderOverlay(state.wrapWalls, cell, px, clockSec)
 
-                // 3. Animated 8x8 pixel-art apple with retro bob & sparkle
+                // 3. Animated 8x8 pixel-art apple with gentle retro bob & sparkle
                 state.food?.let { food ->
-                    drawPixelApple(food, cell, px, frameClockSec)
+                    drawPixelApple(food, cell, px, clockSec)
                 }
 
-                // 4. 16-bit pixel-art snake (micro-pixel-snapped motion)
+                // 4. 16-bit pixel-art snake (butter-smooth VSYNC motion, zero flicker/gaps)
                 if (state.snake.isNotEmpty()) {
                     drawPixelSnake(
                         state = state,
-                        interp = tickInterp,
+                        interp = interp,
                         cell = cell,
                         px = px,
-                        clockSec = frameClockSec
+                        clockSec = clockSec
                     )
                 }
 
                 // 5. Square crisp pixel particles
-                for (p in particles) {
+                for (p in animClock.particles) {
                     val alpha = p.life.coerceIn(0f, 1f)
                     val snappedX = floor(p.x * PixelSprites.SPRITE_SIZE) * px
                     val snappedY = floor(p.y * PixelSprites.SPRITE_SIZE) * px
@@ -267,8 +320,8 @@ fun GameBoard(
                 }
 
                 // 6. Brief retro hit flash on collision
-                if (gameOverFlash > 0f) {
-                    drawRect(color = SnakeColors.AppleMid.copy(alpha = gameOverFlash * 0.35f))
+                if (animClock.gameOverFlash > 0f) {
+                    drawRect(color = SnakeColors.AppleMid.copy(alpha = animClock.gameOverFlash * 0.35f))
                 }
             }
 
@@ -304,7 +357,6 @@ private fun DrawScope.drawPixelArenaFloor(
                     size = Size(cell + 0.5f, cell + 0.5f)
                 )
             }
-            // Deterministic subtle 16-bit grass tufts / pebbles on sparse tiles
             val hash = (x * 73 + y * 137 + x * y * 17) and 0x1F
             if (hash == 3) {
                 val baseX = x * cell
@@ -330,9 +382,8 @@ private fun DrawScope.drawPixelBorderOverlay(
 ) {
     val thickness = (px * 1.4f).coerceAtLeast(2f)
     if (wrapWalls) {
-        // Animated dashed cyan pixel portal strip
         val step = cell * 1.5f
-        val shift = floor((clockSec * 4f) % 8f) * px
+        val shift = floor((clockSec * 3.5f) % 8f) * px
         val dash = px * 4f
         val color = SnakeColors.PortalCyan.copy(alpha = 0.45f)
 
@@ -351,7 +402,6 @@ private fun DrawScope.drawPixelBorderOverlay(
             y += step
         }
     } else {
-        // Solid retro pixel brick border
         val brick = px * 4f
         var x = 0f
         var alt = false
@@ -382,8 +432,8 @@ private fun DrawScope.drawPixelApple(
     px: Float,
     clockSec: Float
 ) {
-    // 2-frame retro pixel bobbing (-0.5px / +0.5px)
-    val bobFrame = if (sin(clockSec * 5f) >= 0f) -0.5f else 0.5f
+    // Calm 2-frame retro pixel bobbing
+    val bobFrame = if (sin(clockSec * 3.2f) >= 0f) -0.4f else 0.4f
     val ox = food.x * cell
     val oy = food.y * cell + bobFrame * px
 
@@ -394,7 +444,6 @@ private fun DrawScope.drawPixelApple(
         size = Size(4f * px, 1.2f * px)
     )
 
-    // Crisp 8x8 pixel apple sprite
     drawSprite(
         sprite = PixelSprites.APPLE,
         originX = ox,
@@ -404,8 +453,8 @@ private fun DrawScope.drawPixelApple(
     )
 
     // Periodic 16-bit pixel sparkle '+' in corner of apple
-    val sparklePhase = (clockSec * 3.5f) % 4f
-    if (sparklePhase < 1.2f) {
+    val sparklePhase = (clockSec * 3.0f) % 4.5f
+    if (sparklePhase < 1.0f) {
         val sx = ox + 6f * px
         val sy = oy + 1f * px
         drawRect(SnakeColors.Gold, Offset(sx, sy - px * 0.6f), Size(px * 0.9f, px * 2.1f))
@@ -424,31 +473,41 @@ private fun DrawScope.drawPixelSnake(
     val count = snake.size
     val shadowShiftX = px
     val shadowShiftY = px
-
-    // Micro-pixel snapped progress (0..8 discrete micro-pixels per tick)
-    val microStep = floor(interp.coerceIn(0f, 1f) * PixelSprites.SPRITE_SIZE) / PixelSprites.SPRITE_SIZE
+    val t = interp.coerceIn(0f, 1f)
     val grewThisTick = state.previousSnake.isNotEmpty() && snake.size > state.previousSnake.size
 
     val head = snake.first()
     val prevHead = state.previousSnake.firstOrNull() ?: head
+    val headMoved = head != prevHead
     val headMovedAdjacent = abs(head.x - prevHead.x) + abs(head.y - prevHead.y) == 1
+    val headWrapped = headMoved && !headMovedAdjacent
+    val headMoveDir = if (headMoved) {
+        directionBetween(prevHead, head, state.gridWidth, state.gridHeight)
+    } else {
+        state.direction
+    }
 
-    val headOriginX = if (headMovedAdjacent) {
-        (prevHead.x + (head.x - prevHead.x) * microStep) * cell
-    } else {
-        head.x * cell
+    // Primary head position (and dual portal ghost when wrapping across screen edges)
+    val headPrimaryX = when {
+        headMovedAdjacent -> (prevHead.x + (head.x - prevHead.x) * t) * cell
+        headWrapped -> (head.x - headMoveDir.dx * (1f - t)) * cell
+        else -> head.x * cell
     }
-    val headOriginY = if (headMovedAdjacent) {
-        (prevHead.y + (head.y - prevHead.y) * microStep) * cell
-    } else {
-        head.y * cell
+    val headPrimaryY = when {
+        headMovedAdjacent -> (prevHead.y + (head.y - prevHead.y) * t) * cell
+        headWrapped -> (head.y - headMoveDir.dy * (1f - t)) * cell
+        else -> head.y * cell
     }
+    val headExitGhostX = (prevHead.x + headMoveDir.dx * t) * cell
+    val headExitGhostY = (prevHead.y + headMoveDir.dy * t) * cell
 
     val tail = snake.last()
     val prevTail = if (!grewThisTick) state.previousSnake.lastOrNull() ?: tail else tail
-    val tailMovedAdjacent = count > 1 && !grewThisTick &&
-        abs(tail.x - prevTail.x) + abs(tail.y - prevTail.y) == 1
-    val tailMoveDir = if (tailMovedAdjacent) {
+    val tailMoved = count > 1 && !grewThisTick && tail != prevTail
+    val tailMovedAdjacent = tailMoved && abs(tail.x - prevTail.x) + abs(tail.y - prevTail.y) == 1
+    val tailWrapped = tailMoved && !tailMovedAdjacent
+
+    val tailMoveDir = if (tailMoved) {
         directionBetween(prevTail, tail, state.gridWidth, state.gridHeight)
     } else if (count > 1) {
         directionBetween(tail, snake[count - 2], state.gridWidth, state.gridHeight)
@@ -460,33 +519,49 @@ private fun DrawScope.drawPixelSnake(
     } else {
         state.direction
     }
-    val tailOriginX = if (tailMovedAdjacent) {
-        (prevTail.x + (tail.x - prevTail.x) * microStep) * cell
-    } else {
-        tail.x * cell
+    val tailOriginX = when {
+        tailMovedAdjacent -> (prevTail.x + (tail.x - prevTail.x) * t) * cell
+        tailWrapped -> (tail.x - tailMoveDir.dx * (1f - t)) * cell
+        else -> tail.x * cell
     }
-    val tailOriginY = if (tailMovedAdjacent) {
-        (prevTail.y + (tail.y - prevTail.y) * microStep) * cell
-    } else {
-        tail.y * cell
+    val tailOriginY = when {
+        tailMovedAdjacent -> (prevTail.y + (tail.y - prevTail.y) * t) * cell
+        tailWrapped -> (tail.y - tailMoveDir.dy * (1f - t)) * cell
+        else -> tail.y * cell
     }
+    val tailExitGhostX = (prevTail.x + tailMoveDir.dx * t) * cell
+    val tailExitGhostY = (prevTail.y + tailMoveDir.dy * t) * cell
+
     val tailRot = PixelSprites.rotationForDirection(tailMoveDir)
-    val tailIsCornerTransition = tailMovedAdjacent && tailMoveDir != tailToAheadDir
+    val tailIsCornerTransition = tailMoved && tailMoveDir != tailToAheadDir
 
     val isGameOver = state.status == GameStatus.GAME_OVER
     val headSprite = if (isGameOver) PixelSprites.HEAD_DEAD else PixelSprites.HEAD_ALIVE
     val headRot = PixelSprites.rotationForDirection(state.direction)
 
-    // Helper to render either the shadow pass or the foreground pass in identical order.
+    // Detect if neck (snake[1]) is a corner while the head is turning out of it.
+    val neckCornerTailDir: Direction? = if (count >= 3 && headMoved && t < 0.99f) {
+        val neck = snake[1]
+        val neckToHead = directionBetween(neck, snake[0], state.gridWidth, state.gridHeight)
+        val neckToTail = directionBetween(neck, snake[2], state.gridWidth, state.gridHeight)
+        if (!neckToHead.isOpposite(neckToTail)) neckToTail else null
+    } else {
+        null
+    }
+
+    // Calm retro tongue timing (flicks out gently for 0.35s every 2.4s, or when near food).
+    val foodDist = state.food?.let { abs(it.x - head.x) + abs(it.y - head.y) } ?: 99
+    val showTongue = !isGameOver && (foodDist <= 3 || (clockSec % 2.4f) < 0.35f)
+    val tongueLenPx = if (foodDist <= 3) 3 else 2
+
     fun renderSnakePass(shadowOnly: Boolean) {
         val sx = if (shadowOnly) shadowShiftX else 0f
         val sy = if (shadowOnly) shadowShiftY else 0f
 
-        // 1. Tail + seamless transition bridge across the cell `tail`
+        // 1. Tail + seamless bridge across cell `tail`
         if (count > 1) {
-            if (tailMovedAdjacent && microStep < 1f) {
+            if (tailMoved && t < 1f) {
                 if (tailIsCornerTransition) {
-                    // Draw tail retracting into the mouth of the corner tile, then draw the corner on top.
                     drawSprite(
                         sprite = PixelSprites.TAIL_POINTING_LEFT,
                         originX = tailOriginX + sx,
@@ -495,21 +570,29 @@ private fun DrawScope.drawPixelSnake(
                         rotationQuarterTurns = tailRot,
                         shadowOnly = shadowOnly
                     )
+                    if (tailWrapped) {
+                        drawSprite(
+                            sprite = PixelSprites.TAIL_POINTING_LEFT,
+                            originX = tailExitGhostX + sx,
+                            originY = tailExitGhostY + sy,
+                            cellSize = cell,
+                            rotationQuarterTurns = tailRot,
+                            shadowOnly = shadowOnly
+                        )
+                    }
                     drawBodyTile(
                         towardHead = tailToAheadDir,
                         towardTail = oppositeOf(tailMoveDir),
                         originX = tail.x * cell + sx,
                         originY = tail.y * cell + sy,
                         cell = cell,
-                        altScale = (count - 1) % 2 == 1,
+                        altScale = ((tail.x + tail.y) and 1) == 1,
                         shadowOnly = shadowOnly
                     )
                 } else {
-                    // Straight tail: draw the remaining un-vacated portion of cell `tail`,
-                    // seamlessly meeting the advancing tail sprite with zero gap.
                     val tx = tail.x * cell + sx
                     val ty = tail.y * cell + sy
-                    val cut = microStep * cell
+                    val cut = t * cell
                     val clipLeft = if (tailMoveDir == Direction.RIGHT) (tx + cut - 1f).coerceAtLeast(tx) else tx
                     val clipTop = if (tailMoveDir == Direction.DOWN) (ty + cut - 1f).coerceAtLeast(ty) else ty
                     val clipRight = if (tailMoveDir == Direction.LEFT) (tx + cell - cut + 1f).coerceAtMost(tx + cell) else tx + cell
@@ -523,7 +606,7 @@ private fun DrawScope.drawPixelSnake(
                                 originX = tx,
                                 originY = ty,
                                 cell = cell,
-                                altScale = (count - 1) % 2 == 1,
+                                altScale = ((tail.x + tail.y) and 1) == 1,
                                 shadowOnly = shadowOnly
                             )
                         }
@@ -536,6 +619,16 @@ private fun DrawScope.drawPixelSnake(
                         rotationQuarterTurns = tailRot,
                         shadowOnly = shadowOnly
                     )
+                    if (tailWrapped) {
+                        drawSprite(
+                            sprite = PixelSprites.TAIL_POINTING_LEFT,
+                            originX = tailExitGhostX + sx,
+                            originY = tailExitGhostY + sy,
+                            cellSize = cell,
+                            rotationQuarterTurns = tailRot,
+                            shadowOnly = shadowOnly
+                        )
+                    }
                 }
             } else {
                 drawSprite(
@@ -549,7 +642,7 @@ private fun DrawScope.drawPixelSnake(
             }
         }
 
-        // 2. Body segments (index 1 .. count - 2), including prevHead (snake[1])
+        // 2. Body segments (index 1 .. count - 2) with world-space anchored scale parity (zero strobe)
         for (i in count - 2 downTo 1) {
             val curr = snake[i]
             val towardHead = directionBetween(curr, snake[i - 1], state.gridWidth, state.gridHeight)
@@ -561,41 +654,95 @@ private fun DrawScope.drawPixelSnake(
                 originX = curr.x * cell + sx,
                 originY = curr.y * cell + sy,
                 cell = cell,
-                altScale = i % 2 == 1,
+                altScale = ((curr.x + curr.y) and 1) == 1,
                 shadowOnly = shadowOnly
             )
         }
 
         // 3. Animated forked pixel tongue (foreground pass only)
-        if (!shadowOnly) {
-            val foodDist = state.food?.let { abs(it.x - head.x) + abs(it.y - head.y) } ?: 99
-            val tongueCycle = sin(clockSec * 5.0f)
-            if (!isGameOver && (foodDist <= 4 || tongueCycle > 0.6f)) {
-                val tongueFrame = if (sin(clockSec * 14f) > 0f) 3 else 2
+        if (!shadowOnly && showTongue) {
+            drawPixelTongue(
+                headOriginX = headPrimaryX,
+                headOriginY = headPrimaryY,
+                direction = state.direction,
+                px = px,
+                lengthPx = tongueLenPx
+            )
+            if (headWrapped && t < 1f) {
                 drawPixelTongue(
-                    headOriginX = headOriginX,
-                    headOriginY = headOriginY,
+                    headOriginX = headExitGhostX,
+                    headOriginY = headExitGhostY,
                     direction = state.direction,
                     px = px,
-                    lengthPx = tongueFrame
+                    lengthPx = tongueLenPx
                 )
             }
         }
 
-        // 4. Sculpted 8x8 pixel-art head
+        // 4. Sculpted 8x8 pixel-art head (+ portal exit ghost when wrapping)
         drawSprite(
             sprite = headSprite,
-            originX = headOriginX + sx,
-            originY = headOriginY + sy,
+            originX = headPrimaryX + sx,
+            originY = headPrimaryY + sy,
             cellSize = cell,
             rotationQuarterTurns = headRot,
             shadowOnly = shadowOnly
         )
+        if (headWrapped && t < 1f) {
+            drawSprite(
+                sprite = headSprite,
+                originX = headExitGhostX + sx,
+                originY = headExitGhostY + sy,
+                cellSize = cell,
+                rotationQuarterTurns = headRot,
+                shadowOnly = shadowOnly
+            )
+        }
+
+        // 5. Keep corner entrance seam open on the 1px outer border when head is turning out of snake[1]
+        if (!shadowOnly && neckCornerTailDir != null) {
+            val neck = snake[1]
+            drawCornerSeamBridge(
+                cellOriginX = neck.x * cell,
+                cellOriginY = neck.y * cell,
+                openSide = neckCornerTailDir,
+                px = px
+            )
+        }
     }
 
-    // Pass 1: all shadows underneath; Pass 2: all crisp snake sprites on top.
+    // Pass 1: all shadows underneath; Pass 2: all crisp foreground snake sprites on top.
     renderSnakePass(shadowOnly = true)
     renderSnakePass(shadowOnly = false)
+}
+
+/**
+ * Draws the 1-micro-pixel interior profile (D,M,L,L,M,D) along the connecting side of a neck corner
+ * so the turning head's outer dark outline never draws a temporary vertical/horizontal bar across the bend.
+ */
+private fun DrawScope.drawCornerSeamBridge(
+    cellOriginX: Float,
+    cellOriginY: Float,
+    openSide: Direction,
+    px: Float
+) {
+    val colors = PixelSprites.EDGE_INTERIOR_COLORS
+    val overlap = 0.75f
+    for (idx in 0 until 6) {
+        val c = colors[idx]
+        val offset = (idx + 1) * px
+        val topLeft = when (openSide) {
+            Direction.LEFT -> Offset(cellOriginX, cellOriginY + offset)
+            Direction.RIGHT -> Offset(cellOriginX + 7f * px, cellOriginY + offset)
+            Direction.UP -> Offset(cellOriginX + offset, cellOriginY)
+            Direction.DOWN -> Offset(cellOriginX + offset, cellOriginY + 7f * px)
+        }
+        drawRect(
+            color = c,
+            topLeft = topLeft,
+            size = Size(px + overlap, px + overlap)
+        )
+    }
 }
 
 private fun oppositeOf(dir: Direction): Direction = when (dir) {

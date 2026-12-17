@@ -27,15 +27,15 @@ object PixelSprites {
         "...OOO.."
     )
 
-    // Snake head facing RIGHT (left edge x=0 is O,D,M,L,L,M,D,O)
+    // Snake head facing RIGHT (left edge x=0 is O,D,M,L,L,M,D,O; 2x2 eyes with 1x1 forward pupils)
     val HEAD_ALIVE = arrayOf(
         "OOOOOO..",
-        "DDDWPO..",
+        "DDDWWO..",
         "MMMWPMO.",
         "LLLLHMLO",
         "LLLLHMLO",
         "MMMWPMO.",
-        "DDDWPO..",
+        "DDDWWO..",
         "OOOOOO.."
     )
 
@@ -63,7 +63,7 @@ object PixelSprites {
         "OOOOOOOO"
     )
 
-    // Alternating straight segment for subtle scale rhythm
+    // Alternating straight segment for subtle scale rhythm (world-space anchored)
     val BODY_HORIZONTAL_ALT = arrayOf(
         "OOOOOOOO",
         "DDDDDDDD",
@@ -97,6 +97,16 @@ object PixelSprites {
         ".OOMMMMM",
         "..OODDDD",
         "....OOOO"
+    )
+
+    // 6-pixel interior profile (D, M, L, L, M, D) used to keep corner joints open under a turning head
+    val EDGE_INTERIOR_COLORS = arrayOf(
+        SnakeColors.SnakeDark,
+        SnakeColors.SnakeMid,
+        SnakeColors.SnakeLight,
+        SnakeColors.SnakeLight,
+        SnakeColors.SnakeMid,
+        SnakeColors.SnakeDark
     )
 
     fun colorForPixel(code: Char): Color? = when (code) {
