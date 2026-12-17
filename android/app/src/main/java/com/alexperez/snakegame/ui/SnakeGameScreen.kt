@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.alexperez.snakegame.game.Direction
 import com.alexperez.snakegame.game.GameEvent
+import com.alexperez.snakegame.game.GameMode
 import com.alexperez.snakegame.game.GameStatus
 import com.alexperez.snakegame.game.SnakeGameState
 import com.alexperez.snakegame.ui.components.DirectionalPad
@@ -69,6 +70,7 @@ fun SnakeGameScreen(
 ) {
     val state by viewModel.gameState.collectAsStateWithLifecycle()
     val showDPad by viewModel.showDPad.collectAsStateWithLifecycle()
+    val soundEnabled by viewModel.soundEnabled.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val focusRequester = remember { FocusRequester() }
@@ -92,7 +94,7 @@ fun SnakeGameScreen(
             when (event) {
                 GameEvent.ATE_FOOD ->
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                GameEvent.GAME_OVER, GameEvent.WON ->
+                GameEvent.ATE_BONUS, GameEvent.GAME_OVER, GameEvent.WON ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 GameEvent.NONE -> Unit
             }
@@ -138,6 +140,10 @@ fun SnakeGameScreen(
                         viewModel.restart(autoStart = true)
                         true
                     }
+                    Key.M -> {
+                        viewModel.toggleSound()
+                        true
+                    }
                     else -> false
                 }
             },
@@ -148,10 +154,10 @@ fun SnakeGameScreen(
         LeftRetroHudPanel(
             state = state,
             showDPad = showDPad,
-            onToggleWalls = { viewModel.toggleWrapWalls() },
+            onCycleMode = { viewModel.cycleGameMode() },
             onToggleDPad = { viewModel.toggleDPad() },
             modifier = Modifier
-                .width(152.dp)
+                .width(154.dp)
                 .fillMaxHeight()
         )
 
@@ -170,9 +176,11 @@ fun SnakeGameScreen(
         RightRetroControlPanel(
             isRunning = state.status == GameStatus.RUNNING,
             showDPad = showDPad,
+            soundEnabled = soundEnabled,
             onDirectionClick = { viewModel.onDirectionInput(it) },
             onTogglePause = { viewModel.togglePause() },
             onRestart = { viewModel.restart(autoStart = false) },
+            onToggleSound = { viewModel.toggleSound() },
             modifier = Modifier.fillMaxHeight()
         )
     }
@@ -182,7 +190,7 @@ fun SnakeGameScreen(
 private fun LeftRetroHudPanel(
     state: SnakeGameState,
     showDPad: Boolean,
-    onToggleWalls: () -> Unit,
+    onCycleMode: () -> Unit,
     onToggleDPad: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -190,8 +198,7 @@ private fun LeftRetroHudPanel(
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Retro pixel cartridge header
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -235,16 +242,34 @@ private fun LeftRetroHudPanel(
                 speedLevel = state.speedLevel,
                 progress = state.speedProgress
             )
+
+            // Live combo badge & timer bar when streak >= x2
+            AnimatedVisibility(visible = state.comboCount >= 2 && state.comboTicksRemaining > 0) {
+                PixelComboBanner(
+                    comboCount = state.comboCount,
+                    progress = state.comboProgress
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val modeIcon = when (state.gameMode) {
+                GameMode.PORTAL -> SnakeIcons.InfiniteWalls
+                GameMode.WALLS -> SnakeIcons.SolidWalls
+                GameMode.LABYRINTH -> SnakeIcons.Labyrinth
+            }
+            val modeColor = when (state.gameMode) {
+                GameMode.PORTAL -> SnakeColors.PortalCyan
+                GameMode.WALLS -> SnakeColors.BrickRed
+                GameMode.LABYRINTH -> SnakeColors.Gold
+            }
             PixelToggleButton(
-                label = if (state.wrapWalls) "PORTAL" else "MUROS",
-                icon = if (state.wrapWalls) SnakeIcons.InfiniteWalls else SnakeIcons.SolidWalls,
-                activeColor = if (state.wrapWalls) SnakeColors.PortalCyan else SnakeColors.BrickRed,
-                onClick = onToggleWalls
+                label = state.gameMode.label,
+                icon = modeIcon,
+                activeColor = modeColor,
+                onClick = onCycleMode
             )
             PixelToggleButton(
                 label = if (showDPad) "PAD: ON" else "PAD: OFF",
@@ -260,9 +285,11 @@ private fun LeftRetroHudPanel(
 private fun RightRetroControlPanel(
     isRunning: Boolean,
     showDPad: Boolean,
+    soundEnabled: Boolean,
     onDirectionClick: (Direction) -> Unit,
     onTogglePause: () -> Unit,
     onRestart: () -> Unit,
+    onToggleSound: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -271,7 +298,7 @@ private fun RightRetroControlPanel(
         verticalArrangement = Arrangement.SpaceEvenly
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             PixelActionKey(
@@ -285,6 +312,12 @@ private fun RightRetroControlPanel(
                 contentDescription = "Reiniciar",
                 tint = SnakeColors.Gold,
                 onClick = onRestart
+            )
+            PixelActionKey(
+                icon = if (soundEnabled) SnakeIcons.VolumeOn else SnakeIcons.VolumeOff,
+                contentDescription = if (soundEnabled) "Silenciar" else "Activar sonido",
+                tint = if (soundEnabled) SnakeColors.PortalCyan else SnakeColors.TextSecondary,
+                onClick = onToggleSound
             )
         }
 
@@ -308,7 +341,7 @@ private fun PixelActionKey(
 ) {
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(42.dp)
             .background(SnakeColors.ConsolePanelLight)
             .border(2.dp, SnakeColors.PixelBorderHighlight)
             .clickable(onClick = onClick),
@@ -318,7 +351,7 @@ private fun PixelActionKey(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -335,7 +368,7 @@ private fun PixelStatBox(
             .fillMaxWidth()
             .background(SnakeColors.ConsolePanel)
             .border(2.dp, SnakeColors.PixelBorderMid)
-            .padding(horizontal = 9.dp, vertical = 7.dp),
+            .padding(horizontal = 9.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -362,9 +395,60 @@ private fun PixelStatBox(
             text = value,
             color = accentColor,
             fontFamily = FontFamily.Monospace,
-            fontSize = 18.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.ExtraBold
         )
+    }
+}
+
+@Composable
+private fun PixelComboBanner(
+    comboCount: Int,
+    progress: Float
+) {
+    val accent = if (comboCount >= 3) SnakeColors.ComboOrange else SnakeColors.Gold
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SnakeColors.ConsolePanel)
+            .border(2.dp, accent)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "COMBO",
+                color = accent,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.sp
+            )
+            Text(
+                text = "x$comboCount",
+                color = SnakeColors.BonusGlint,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .background(SnakeColors.PixelBorderDark)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                    .fillMaxHeight()
+                    .background(accent)
+            )
+        }
     }
 }
 
@@ -381,7 +465,7 @@ private fun PixelSpeedMeter(
             .fillMaxWidth()
             .background(SnakeColors.ConsolePanel)
             .border(2.dp, SnakeColors.PixelBorderMid)
-            .padding(horizontal = 9.dp, vertical = 7.dp),
+            .padding(horizontal = 9.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(
@@ -415,7 +499,6 @@ private fun PixelSpeedMeter(
             )
         }
 
-        // Segmented retro pixel LED speed bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -431,7 +514,7 @@ private fun PixelSpeedMeter(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(7.dp)
+                        .height(6.dp)
                         .background(blockColor)
                 )
             }
@@ -452,7 +535,7 @@ private fun PixelToggleButton(
             .background(SnakeColors.ConsolePanel)
             .border(2.dp, activeColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 7.dp),
+            .padding(horizontal = 9.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {

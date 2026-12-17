@@ -2,9 +2,9 @@ package com.alexperez.snakegame.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +21,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
@@ -36,7 +40,8 @@ import com.alexperez.snakegame.game.Direction
 import com.alexperez.snakegame.ui.theme.SnakeColors
 
 /**
- * Chunky retro handheld cross D-Pad styled with crisp pixel borders and tactile press feedback.
+ * Chunky retro handheld cross D-Pad with zero-latency touch-down input (fires immediately on
+ * finger contact instead of waiting for release).
  */
 @Composable
 fun DirectionalPad(
@@ -65,7 +70,7 @@ fun DirectionalPad(
                     icon = Icons.Rounded.KeyboardArrowUp,
                     contentDescription = "Arriba",
                     buttonSize = buttonSize,
-                    onClick = {
+                    onPressDown = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onDirectionClick(Direction.UP)
                     }
@@ -79,50 +84,26 @@ fun DirectionalPad(
                         icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                         contentDescription = "Izquierda",
                         buttonSize = buttonSize,
-                        onClick = {
+                        onPressDown = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onDirectionClick(Direction.LEFT)
                         }
                     )
 
-                    val centerInteraction = remember { MutableInteractionSource() }
-                    val centerPressed by centerInteraction.collectIsPressedAsState()
-
-                    Box(
-                        modifier = Modifier
-                            .size(buttonSize)
-                            .graphicsLayer {
-                                val scale = if (centerPressed) 0.92f else 1f
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                            .background(SnakeColors.ConsolePanel)
-                            .border(
-                                width = 2.dp,
-                                color = if (centerPressed) SnakeColors.SnakeHighlight else SnakeColors.SnakeDark
-                            )
-                            .clickable(
-                                interactionSource = centerInteraction,
-                                indication = null
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onCenterClick()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isRunning) SnakeIcons.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (isRunning) "Pausar" else "Reanudar",
-                            tint = SnakeColors.SnakeLight,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    RetroCenterKey(
+                        isRunning = isRunning,
+                        buttonSize = buttonSize,
+                        onPressDown = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCenterClick()
+                        }
+                    )
 
                     RetroDPadKey(
                         icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = "Derecha",
                         buttonSize = buttonSize,
-                        onClick = {
+                        onPressDown = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onDirectionClick(Direction.RIGHT)
                         }
@@ -133,7 +114,7 @@ fun DirectionalPad(
                     icon = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = "Abajo",
                     buttonSize = buttonSize,
-                    onClick = {
+                    onPressDown = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onDirectionClick(Direction.DOWN)
                     }
@@ -144,14 +125,56 @@ fun DirectionalPad(
 }
 
 @Composable
+private fun RetroCenterKey(
+    isRunning: Boolean,
+    buttonSize: Dp,
+    onPressDown: () -> Unit
+) {
+    var isPressed by remember { mutableStateOf(false) }
+    val latestOnPressDown by rememberUpdatedState(onPressDown)
+
+    Box(
+        modifier = Modifier
+            .size(buttonSize)
+            .graphicsLayer {
+                val scale = if (isPressed) 0.92f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .background(SnakeColors.ConsolePanel)
+            .border(
+                width = 2.dp,
+                color = if (isPressed) SnakeColors.SnakeHighlight else SnakeColors.SnakeDark
+            )
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    isPressed = true
+                    latestOnPressDown()
+                    waitForUpOrCancellation()
+                    isPressed = false
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (isRunning) SnakeIcons.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = if (isRunning) "Pausar" else "Reanudar",
+            tint = SnakeColors.SnakeLight,
+            modifier = Modifier.size(24.dp)
+        )
+    }
+}
+
+@Composable
 private fun RetroDPadKey(
     icon: ImageVector,
     contentDescription: String,
     buttonSize: Dp,
-    onClick: () -> Unit
+    onPressDown: () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    var isPressed by remember { mutableStateOf(false) }
+    val latestOnPressDown by rememberUpdatedState(onPressDown)
 
     Box(
         modifier = Modifier
@@ -164,11 +187,15 @@ private fun RetroDPadKey(
                 width = 2.dp,
                 color = if (isPressed) SnakeColors.SnakeHighlight else SnakeColors.PixelBorderHighlight
             )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    isPressed = true
+                    latestOnPressDown()
+                    waitForUpOrCancellation()
+                    isPressed = false
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         Icon(

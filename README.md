@@ -27,12 +27,12 @@ Aplicación nativa en **Kotlin** y **Jetpack Compose (Material 3)** ubicada en l
 
 ### Características
 - **Vista horizontal inmersiva** (`sensorLandscape`) diseñada tipo consola portátil retro: HUD pixelado izquierdo, arena panorámica `24×18` al centro y cruceta táctil a la derecha.
-- **Gráficos Pixel Art 16-bit:** sprites `8×8` diseñados a mano (cabeza con lengua bífida animada y ojos expresivos, cuerpo escamado con giros exactos, cola afilada y manzana sombreada con brillo), movimiento suave alineado a micro-píxeles, césped pixelado con detalles y partículas cuadradas al comer.
-- Controles táctiles por gestos (**swipe**) + **pad direccional** ergonómico opcional (también soporta teclado físico/emulador: flechas, `WASD`, `Espacio` para pausar y `R` para reiniciar).
-- Buffer de entrada para giros rápidos consecutivos y protección contra reversa accidental.
-- Puntaje en vivo, barra de velocidad progresiva y **récord persistente** guardado en el dispositivo.
-- Selector de modo de bordes: **Infinitos** (como la versión original en Python) o **Sólidos**.
-- Pausa manual, pausa automática al ir a segundo plano y respuesta háptica.
+- **Gráficos Pixel Art 16-bit:** sprites `8×8` diseñados a mano (cabeza con lengua bífida animada y ojos expresivos, cuerpo escamado con giros exactos, cola afilada, manzana sombreada, fruta dorada y muros de piedra), renderizado VSYNC fluido sin parpadeos y popups/partículas pixeladas al comer.
+- **3 modos de juego con récord independiente:** `PORTAL` (bordes infinitos), `MUROS` (bordes sólidos) y `LABERINTO` (obstáculos de ladrillo 16-bit dentro de la arena).
+- **Fruta dorada con tiempo límite y Combos (`x2` a `x4`):** cada 5 manzanas aparece una fruta dorada (`+3×combo`) con barra de cuenta regresiva; encadenar frutas rápido multiplica el puntaje.
+- **Sonido Chiptune 8-bit/16-bit sintetizado en código** (con botón de silencio `SFX` guardado en preferencias) + respuesta háptica.
+- **Controles instantáneos:** gestos **swipe** rápidos + **cruceta táctil sin latencia** (dispara al tocar) y soporte de teclado físico (`WASD`, flechas, `Espacio`, `R`, `M`).
+- Pausa manual y pausa automática al ir a segundo plano.
 
 ### Cómo abrir y compilar
 1. Abre la carpeta `android/` en **Android Studio** (JDK 17+ y Android SDK 35).

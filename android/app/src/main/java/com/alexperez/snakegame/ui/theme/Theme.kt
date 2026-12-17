@@ -43,15 +43,26 @@ object SnakeColors {
     val AppleGlint = Color(0xFFFFF1F2)
     val AppleStem = Color(0xFFB45309)
     val AppleLeaf = Color(0xFF4ADE80)
-    val AppleLeafDark = Color(0xFF15803D)
+
+    // 16-bit Golden Bonus Fruit palette
+    val BonusOutline = Color(0xFF451A03)
+    val BonusDark = Color(0xFFD97706)
+    val BonusMid = Color(0xFFFACC15)
+    val BonusLight = Color(0xFFFEF08A)
+    val BonusGlint = Color(0xFFFFFFFF)
+
+    // 16-bit Stone Brick Obstacle palette (Labyrinth mode)
+    val StoneOutline = Color(0xFF0F172A)
+    val StoneDark = Color(0xFF334155)
+    val StoneMid = Color(0xFF475569)
+    val StoneLight = Color(0xFF94A3B8)
 
     // Accents & walls
     val Gold = Color(0xFFFACC15)
-    val GoldDark = Color(0xFFCA8A04)
+    val ComboOrange = Color(0xFFFB923C)
     val PortalCyan = Color(0xFF2DD4BF)
     val BrickRed = Color(0xFFE11D48)
     val BrickDark = Color(0xFF881337)
-    val BrickHighlight = Color(0xFFFB7185)
     val TextPrimary = Color(0xFFF1F5F9)
     val TextSecondary = Color(0xFF94A3B8)
 }

@@ -161,6 +161,39 @@ object SnakeIcons {
         }.build()
     }
 
+    val Labyrinth: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Labyrinth",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.White)) {
+                moveTo(3f, 3f)
+                horizontalLineTo(10f)
+                verticalLineTo(10f)
+                horizontalLineTo(3f)
+                close()
+                moveTo(14f, 3f)
+                horizontalLineTo(21f)
+                verticalLineTo(10f)
+                horizontalLineTo(14f)
+                close()
+                moveTo(3f, 14f)
+                horizontalLineTo(10f)
+                verticalLineTo(21f)
+                horizontalLineTo(3f)
+                close()
+                moveTo(14f, 14f)
+                horizontalLineTo(21f)
+                verticalLineTo(21f)
+                horizontalLineTo(14f)
+                close()
+            }
+        }.build()
+    }
+
     val Gamepad: ImageVector by lazy {
         ImageVector.Builder(
             name = "Gamepad",
@@ -193,6 +226,69 @@ object SnakeIcons {
                 lineTo(16.5f, 15f)
                 horizontalLineTo(22f)
                 verticalLineTo(9f)
+                close()
+            }
+        }.build()
+    }
+
+    val VolumeOn: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "VolumeOn",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.White)) {
+                moveTo(3f, 9f)
+                verticalLineTo(15f)
+                horizontalLineTo(7f)
+                lineTo(12f, 20f)
+                verticalLineTo(4f)
+                lineTo(7f, 9f)
+                close()
+                moveTo(15f, 8.5f)
+                horizontalLineTo(17f)
+                verticalLineTo(15.5f)
+                horizontalLineTo(15f)
+                close()
+                moveTo(19f, 6f)
+                horizontalLineTo(21f)
+                verticalLineTo(18f)
+                horizontalLineTo(19f)
+                close()
+            }
+        }.build()
+    }
+
+    val VolumeOff: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "VolumeOff",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.White)) {
+                moveTo(3f, 9f)
+                verticalLineTo(15f)
+                horizontalLineTo(7f)
+                lineTo(12f, 20f)
+                verticalLineTo(4f)
+                lineTo(7f, 9f)
+                close()
+                moveTo(15.4f, 8.6f)
+                lineTo(14f, 10f)
+                lineTo(16.6f, 12.6f)
+                lineTo(14f, 15.2f)
+                lineTo(15.4f, 16.6f)
+                lineTo(18f, 14f)
+                lineTo(20.6f, 16.6f)
+                lineTo(22f, 15.2f)
+                lineTo(19.4f, 12.6f)
+                lineTo(22f, 10f)
+                lineTo(20.6f, 8.6f)
+                lineTo(18f, 11.2f)
                 close()
             }
         }.build()

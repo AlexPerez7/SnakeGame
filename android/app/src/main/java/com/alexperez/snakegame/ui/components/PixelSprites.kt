@@ -27,6 +27,30 @@ object PixelSprites {
         "...OOO.."
     )
 
+    // Timed 16-bit Golden Bonus Star-Fruit (+3x combo points)
+    val GOLDEN_FRUIT = arrayOf(
+        "...GG...",
+        "..OOOO..",
+        ".OLLLLOO",
+        "OLWLLMYO",
+        "OLLMMYDO",
+        ".OMMMDO.",
+        "..ODDO..",
+        "...OO..."
+    )
+
+    // Classic 16-bit dungeon beveled stone brick block for Labyrinth obstacles
+    val STONE_BRICK = arrayOf(
+        "OOOOOOOO",
+        "OLLLLLLO",
+        "OLMMMDDO",
+        "OMMMMDDO",
+        "OOOOOOOD",
+        "OLMMDLLO",
+        "OMMDDDMO",
+        "OOOOOOOO"
+    )
+
     // Snake head facing RIGHT (left edge x=0 is O,D,M,L,L,M,D,O; 2x2 eyes with 1x1 forward pupils)
     val HEAD_ALIVE = arrayOf(
         "OOOOOO..",
@@ -133,6 +157,26 @@ object PixelSprites {
         'W' -> SnakeColors.AppleGlint
         'S' -> SnakeColors.AppleStem
         'G' -> SnakeColors.AppleLeaf
+        else -> null
+    }
+
+    fun colorForBonusPixel(code: Char): Color? = when (code) {
+        '.' -> null
+        'O' -> SnakeColors.BonusOutline
+        'D' -> SnakeColors.BonusDark
+        'M', 'Y' -> SnakeColors.BonusMid
+        'L' -> SnakeColors.BonusLight
+        'W' -> SnakeColors.BonusGlint
+        'G' -> SnakeColors.PortalCyan
+        else -> null
+    }
+
+    fun colorForStonePixel(code: Char): Color? = when (code) {
+        '.' -> null
+        'O' -> SnakeColors.StoneOutline
+        'D' -> SnakeColors.StoneDark
+        'M' -> SnakeColors.StoneMid
+        'L' -> SnakeColors.StoneLight
         else -> null
     }
 
